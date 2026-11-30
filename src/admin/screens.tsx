@@ -423,13 +423,6 @@ export function SettingsScreen({
               <div className="settings-field"><label>Email</label><input type="text" value={field('email')} onChange={e => handleChange('email', e.target.value)} /></div>
             </div>
           )}
-          {activeSection === 'Goals & Capacity' && (
-            <div className="settings-section">
-              <h3>How much do you want to earn?</h3>
-              <div className="settings-field"><label>Weekly earnings goal</label><div className="price-input"><span>$</span><input type="number" value={field('weeklyGoal', 2500)} onChange={e => handleChange('weeklyGoal', Number(e.target.value))} /><span>USD</span></div></div>
-              <div className="settings-field"><label>How many hours do you normally work?</label><div className="settings-inline"><input type="number" value={field('weeklyHours', 35)} onChange={e => handleChange('weeklyHours', Number(e.target.value))} /><span>hours / week</span></div></div>
-            </div>
-          )}
           {activeSection === 'Pricing & Costs' && (
             <div className="settings-section">
               <h3>What does an hour of your time need to be worth?</h3>
