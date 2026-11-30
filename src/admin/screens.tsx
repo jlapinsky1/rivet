@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { WorkItem, OperationalStatus } from './types';
 import { settingsNav } from './types';
 import { useCustomers } from '../hooks/useCustomers';
@@ -352,8 +352,16 @@ export function ReportsScreen() {
 }
 
 /* ===== SETTINGS ===== */
-export function SettingsScreen() {
-  const [activeSection, setActiveSection] = useState('Business');
+export function SettingsScreen({ initialSection, onSectionChange }: { initialSection?: string; onSectionChange?: (s: string | undefined) => void } = {}) {
+  const [activeSection, setActiveSection] = useState(initialSection || 'Business');
+
+  // Sync when agent navigates to a specific section
+  useEffect(() => {
+    if (initialSection) {
+      setActiveSection(initialSection);
+      onSectionChange?.(undefined); // clear so it doesn't re-trigger
+    }
+  }, [initialSection, onSectionChange]);
   const { settings, saving, error: saveError, save } = useSettings();
   const { user } = useAuth();
 

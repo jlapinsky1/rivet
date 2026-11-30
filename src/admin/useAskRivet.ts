@@ -10,6 +10,11 @@ export type ChatMessage = {
 const CONV_KEY = 'rivet_conv_id';
 const AGENTS_URL = import.meta.env.VITE_AGENTS_URL ?? 'https://rivet-agents.onrender.com';
 
+export type NavigateTarget = {
+  screen: string;
+  section?: string;
+} | null;
+
 // Map server tool labels to friendly thinking strings
 const TOOL_THINKING: Record<string, string> = {
   'Checking your pipeline': 'Checking your pipeline...',
@@ -24,6 +29,11 @@ const TOOL_THINKING: Record<string, string> = {
   'Updating price': 'Updating price...',
   'Saving note': 'Saving note...',
   'Searching for prices': 'Searching for prices...',
+  'Opening settings': 'Opening settings...',
+  'Reading settings': 'Reading your settings...',
+  'Saving settings': 'Saving settings...',
+  'Reading service area': 'Checking your service area...',
+  'Saving service area': 'Updating service area...',
 };
 
 export function useAskRivet() {
@@ -34,6 +44,7 @@ export function useAskRivet() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [thinkingLabel, setThinkingLabel] = useState<string | null>(null);
+  const [navigateTarget, setNavigateTarget] = useState<NavigateTarget>(null);
   const [conversationId, setConversationId] = useState<string | null>(
     () => localStorage.getItem(CONV_KEY),
   );
@@ -165,6 +176,13 @@ export function useAskRivet() {
               } catch {
                 // Malformed chips JSON — ignore
               }
+            } else if (eventType === 'navigate') {
+              try {
+                const nav = JSON.parse(data);
+                setNavigateTarget({ screen: nav.screen, section: nav.section });
+              } catch {
+                // Malformed navigate JSON — ignore
+              }
             } else if (eventType === 'id') {
               const convId = data.trim();
               setConversationId(convId);
@@ -208,6 +226,8 @@ export function useAskRivet() {
     [messages, businessId, conversationId, isStreaming],
   );
 
+  const clearNavigate = useCallback(() => setNavigateTarget(null), []);
+
   return {
     isOpen,
     open,
@@ -215,6 +235,8 @@ export function useAskRivet() {
     messages,
     isStreaming,
     thinkingLabel,
+    navigateTarget,
+    clearNavigate,
     sendMessage,
     newConversation,
   };

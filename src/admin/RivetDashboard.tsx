@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { WorkItem } from './types';
 import { navItems } from './types';
 import { WorkDetailDrawer } from './WorkDetailDrawer';
@@ -99,8 +99,20 @@ export default function RivetDashboard({ businessName, businessInitials, display
   );
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<string | undefined>();
 
   const askRivet = useAskRivet();
+
+  // React to navigate events from the agent
+  useEffect(() => {
+    if (!askRivet.navigateTarget) return;
+    const { screen, section } = askRivet.navigateTarget;
+    setActive(screen);
+    if (screen === 'Settings' && section) {
+      setSettingsSection(section);
+    }
+    askRivet.clearNavigate();
+  }, [askRivet.navigateTarget]);
 
   const openItem = (item: WorkItem) => setSelectedItem(item);
   const closeItem = () => setSelectedItem(null);
@@ -145,7 +157,7 @@ export default function RivetDashboard({ businessName, businessInitials, display
                 {active === 'Schedule' && <ScheduleScreen onOpenItem={openItem} />}
                 {active === 'Customers' && <CustomersScreen />}
                 {active === 'Reports' && <ReportsScreen />}
-                {active === 'Settings' && <SettingsScreen />}
+                {active === 'Settings' && <SettingsScreen initialSection={settingsSection} onSectionChange={setSettingsSection} />}
               </div>
             </>
           )}
