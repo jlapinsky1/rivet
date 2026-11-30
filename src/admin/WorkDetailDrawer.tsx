@@ -253,8 +253,8 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
         ? { blocked: true as const, reason: msg }
         : { blocked: false as const, shadowReason: msg };
     }
-    if (state === 'ready_initial_with_warning') return { blocked: false as const, warning: 'Estimate still refining — sending now may underprice.' };
-    if (state === 'failed_enrichment') return { blocked: false as const, warning: 'Enrichment failed — review manually before sending.' };
+    if (state === 'ready_initial_with_warning') return { blocked: false as const, warning: 'Estimate still refining - sending now may underprice.' };
+    if (state === 'failed_enrichment') return { blocked: false as const, warning: 'Enrichment failed - review manually before sending.' };
     return { blocked: false as const };
   })();
 
@@ -453,7 +453,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 {effectiveRec === 'take_at_price' && (
                   <div className="eval-signal caution">
                     <span className="signal-glyph">!</span>
-                    <span>Below your target rate — but covers your costs</span>
+                    <span>Below your target rate, but covers your costs</span>
                   </div>
                 )}
                 {effectiveRec === 'pass' && (

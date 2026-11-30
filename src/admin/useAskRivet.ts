@@ -17,7 +17,7 @@ const TOOL_THINKING: Record<string, string> = {
   'Checking your pipeline': 'Checking your pipeline...',
   'Looking up job details': 'Looking up job details...',
   'Analyzing scope': 'Analyzing scope...',
-  'Pricing materials': 'Pricing materials — this takes about 30 seconds...',
+  'Pricing materials': 'Pricing materials - this takes about 30 seconds...',
   'Re-running estimate': 'Re-running estimate...',
   'Sending estimate': 'Sending estimate...',
   'Emailing customer': 'Emailing customer...',
