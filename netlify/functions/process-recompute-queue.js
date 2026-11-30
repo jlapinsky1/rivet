@@ -117,5 +117,4 @@ export default async function handler(req) {
 // Also reachable at POST /api/process-recompute-queue (admin auth required).
 export const config = {
   schedule: '*/5 * * * *',
-  path: '/api/process-recompute-queue',
 };

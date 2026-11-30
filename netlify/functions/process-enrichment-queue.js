@@ -353,5 +353,4 @@ async function markSucceeded(supabase, taskId, lastError = null) {
 
 export const config = {
   schedule: '*/5 * * * *',
-  path: '/api/process-enrichment-queue',
 };
