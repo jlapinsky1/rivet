@@ -287,40 +287,40 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     setActionError(null);
     try {
       const repo = await getRepo();
-      const settings = getSettings();
 
-      // Build estimate snapshot for the approval
-      const booking = await repo.getBookingById(item.id);
-      const estimateSnapshot = buildEstimate(booking, settings);
-
-      // Build admin override if price differs from recommended
-      const adminOverride = price !== estimateSnapshot.recommendedPrice
-        ? {
-            originalRecommendedPrice: estimateSnapshot.recommendedPrice,
-            approvedPrice: price,
-            reason: 'Owner adjusted price in Rivet dashboard',
-            adjustedAt: new Date().toISOString(),
-          }
-        : undefined;
-
-      // Set expiration to 7 days from now
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
-
-      await repo.approveBooking(item.id, {
-        approvedPrice: price,
-        recommendedPrice: estimateSnapshot.recommendedPrice,
-        estimateSnapshot,
-        settingsSnapshot: settings,
-        customerTerms: CUSTOMER_TERMS,
-        expiresAt: expiresAt.toISOString(),
-        ...(adminOverride && { adminOverride }),
-        decisionContext: {
-          recommendation: item.recommendation,
-          confidence: item.confidence,
-          reasons: item.reasons.map(r => r.text),
-        },
-      });
+      if (isCommercial) {
+        // Commercial flow: bookings table + Stripe invoice
+        const settings = getSettings();
+        const booking = await repo.getBookingById(item.id);
+        const estimateSnapshot = buildEstimate(booking, settings);
+        const adminOverride = price !== estimateSnapshot.recommendedPrice
+          ? {
+              originalRecommendedPrice: estimateSnapshot.recommendedPrice,
+              approvedPrice: price,
+              reason: 'Owner adjusted price in Rivet dashboard',
+              adjustedAt: new Date().toISOString(),
+            }
+          : undefined;
+        const expiresAt = new Date();
+        expiresAt.setDate(expiresAt.getDate() + 7);
+        await repo.approveBooking(item.id, {
+          approvedPrice: price,
+          recommendedPrice: estimateSnapshot.recommendedPrice,
+          estimateSnapshot,
+          settingsSnapshot: settings,
+          customerTerms: CUSTOMER_TERMS,
+          expiresAt: expiresAt.toISOString(),
+          ...(adminOverride && { adminOverride }),
+          decisionContext: {
+            recommendation: item.recommendation,
+            confidence: item.confidence,
+            reasons: item.reasons.map(r => r.text),
+          },
+        });
+      } else {
+        // Handyman flow: unified send-work-item-quote endpoint
+        await repo.sendWorkItemQuote(item.id, price);
+      }
 
       // Record the owner's decision with full situational context
       const action: OwnerAction = price !== item.price ? 'approved_adjusted' : 'approved';

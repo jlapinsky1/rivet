@@ -270,6 +270,13 @@ const supabaseRepo = {
     });
   },
 
+  async sendWorkItemQuote(workItemId, approvedPrice, message) {
+    return adminFetch('/api/send-work-item-quote', {
+      method: 'POST',
+      body: JSON.stringify({ workItemId, approvedPrice, message }),
+    });
+  },
+
   async completeBooking(id, actuals) {
     return adminFetch('/api/complete-job', {
       method: 'POST',
