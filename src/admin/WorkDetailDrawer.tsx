@@ -232,8 +232,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   // When agent says readyToQuote, treat the job as quotable in the UI (recommendation stays 'review' in DB)
   const effectiveRec = (scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote ? 'take' as const : item.recommendation;
   const copy = recCopy(effectiveRec, item.rate, item.suggestedPrice, item.price, item.lookFirst, item.walkAwayPrice);
-  const rawSummary = (item.contractorNotes || item.customerNotes || item.description || '').trim();
-  const jobSummary = rawSummary.length > 130 ? rawSummary.slice(0, 130).trimEnd() + '…' : rawSummary;
+  const jobSummary = (item.contractorNotes || item.customerNotes || item.description || '').trim();
   const sentenceIsRedundant = !item.walkAwayPrice && (effectiveRec === 'take' || effectiveRec === 'take_at_price');
 
   // Mirrors getSendBlockForState from estimateState.js.
