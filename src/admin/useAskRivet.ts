@@ -10,6 +10,8 @@ export type ChatMessage = {
 const CONV_KEY = 'rivet_conv_id';
 const AGENTS_URL = import.meta.env.VITE_AGENTS_URL ?? 'https://rivet-agents.onrender.com';
 
+export type NavigateTarget = { screen: string; section?: string };
+
 // Map server tool labels to friendly thinking strings
 const TOOL_THINKING: Record<string, string> = {
   'Checking your pipeline': 'Checking your pipeline...',
@@ -25,13 +27,11 @@ const TOOL_THINKING: Record<string, string> = {
   'Saving note': 'Saving note...',
   'Searching for prices': 'Searching for prices...',
   'Opening settings': 'Opening settings...',
-  'Reading settings': 'Reading settings...',
+  'Reading settings': 'Reading your settings...',
   'Saving settings': 'Saving settings...',
-  'Reading service area': 'Reading service area...',
-  'Saving service area': 'Saving service area...',
+  'Reading service area': 'Checking your service area...',
+  'Saving service area': 'Updating service area...',
 };
-
-export type NavigateTarget = { screen: string; section?: string };
 
 export function useAskRivet() {
   const { business } = useAuth();
