@@ -773,7 +773,6 @@ function ProfitabilityPlanner({ settings, onSave }: { settings: any; onSave: (u:
     <div className="planner-card">
       <div className="planner-header">
         <h3>Profitability Planner</h3>
-        <span className="planner-badge">Illustrative</span>
       </div>
       <p className="planner-hint">Set your hours and income target. Rivet uses these to evaluate whether a job is worth taking.</p>
 
