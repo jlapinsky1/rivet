@@ -26,6 +26,7 @@ import { getRepo } from './utils/repository';
 const ApprovedQuote = lazy(() => import('./pages/ApprovedQuote'));
 const FinalPaymentPage = lazy(() => import('./pages/FinalPaymentPage'));
 const CommercialQuotePage = lazy(() => import('./pages/CommercialQuotePage'));
+const WorkItemQuote = lazy(() => import('./pages/WorkItemQuote'));
 
 function AdminDashboard() {
   const [user, setUser] = useState(undefined); // undefined = loading
@@ -128,6 +129,7 @@ export default function App() {
       <Route path="/request/:slug" element={<HostedQuoteForm />} />
 
       {/* Shared functional routes (quote viewing, payments, dispatch) */}
+      <Route path="/quote/w/:token" element={<WorkItemQuote />} />
       <Route path="/quote/:id" element={<ApprovedQuote />} />
       <Route path="/invoice/:token/final" element={<FinalPaymentPage />} />
       <Route path="/dispatch" element={<DispatchPage />} />

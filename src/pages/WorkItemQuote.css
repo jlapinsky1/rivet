@@ -1,0 +1,126 @@
+/* Work Item Quote - customer-facing page */
+.wiq-page {
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #f8f6f1, #fff);
+  padding: 32px 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wiq-header { text-align: center; padding-bottom: 8px; }
+.wiq-brand { font-size: 20px; font-weight: 800; color: #1a1a1a; letter-spacing: 0.03em; }
+.wiq-muted { color: #888; font-size: 14px; margin-top: 4px; }
+
+.wiq-card {
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid #e8e3da;
+  padding: 20px 24px;
+}
+.wiq-card h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #999;
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.wiq-center { text-align: center; }
+.wiq-center h2 { font-size: 22px; font-weight: 800; color: #1a1a1a; margin: 0 0 8px; }
+
+/* Price card */
+.wiq-price-card {
+  background: #f0faf4;
+  border: 1px solid #c6e9d4;
+  border-radius: 14px;
+  padding: 28px 24px;
+  text-align: center;
+}
+.wiq-price-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #666; margin-bottom: 4px; }
+.wiq-price-amount { font-size: 42px; font-weight: 900; color: #2e7d5a; }
+.wiq-price-lg { font-size: 28px; font-weight: 900; color: #2e7d5a; margin-top: 4px; }
+
+.wiq-deposit-note { margin-top: 16px; padding-top: 16px; border-top: 1px solid #c6e9d4; }
+
+/* Detail rows */
+.wiq-detail-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 6px 0;
+}
+.wiq-detail-row + .wiq-detail-row { border-top: 1px solid #f0ede6; }
+.wiq-description { font-size: 14px; color: #555; line-height: 1.6; margin: 8px 0 0; }
+
+/* Deposit split */
+.wiq-deposit-split { font-size: 14px; }
+.wiq-receipt-row { display: flex; justify-content: space-between; padding: 4px 0; }
+.wiq-green { color: #2e7d5a; font-weight: 700; }
+
+.wiq-deposit-receipt {
+  background: #f8f6f1;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+/* Summary box (accepted state) */
+.wiq-summary-box {
+  background: #f8f6f1;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+  text-align: center;
+}
+.wiq-summary-box strong { font-size: 15px; color: #1a1a1a; }
+
+/* Buttons */
+.wiq-btn {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.wiq-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.wiq-btn-accept { background: #2e7d5a; color: #fff; }
+.wiq-btn-accept:hover:not(:disabled) { background: #256b4b; }
+.wiq-btn-pay { background: #2e7d5a; color: #fff; margin-top: 16px; }
+.wiq-btn-pay:hover:not(:disabled) { background: #256b4b; }
+
+/* Check circle */
+.wiq-check-circle {
+  width: 64px; height: 64px;
+  background: #e8f8ef;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+  color: #2e7d5a;
+}
+
+/* Misc */
+.wiq-expiry { text-align: center; font-size: 13px; color: #999; }
+.wiq-footer { text-align: center; font-size: 13px; color: #999; padding-bottom: 16px; }
+.wiq-error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; font-size: 14px; text-align: center; padding: 12px; border-radius: 10px; }
+.wiq-secured { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #999; margin-top: 12px; }
+.wiq-secured strong { color: #666; }
+
+.wiq-spinner {
+  width: 32px; height: 32px;
+  border: 3px solid #e8e3da;
+  border-top-color: #2e7d5a;
+  border-radius: 50%;
+  animation: wiq-spin 0.6s linear infinite;
+  margin: 32px auto;
+}
+@keyframes wiq-spin { to { transform: rotate(360deg); } }

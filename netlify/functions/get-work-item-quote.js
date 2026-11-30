@@ -1,0 +1,85 @@
+import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
+
+/**
+ * Look up a work item quote by token.
+ * Returns a customer-safe DTO with job details, price, and payment config.
+ * Never exposes Stripe secret keys or internal fields to the client.
+ *
+ * GET /api/work-item-quote?token=<rawToken>
+ */
+export default async function handler(req) {
+  if (req.method !== 'GET') return errorResponse('Method not allowed', 405);
+
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const token = url.searchParams.get('token');
+    if (!token) return errorResponse('Unable to process this request');
+
+    const tokenHash = await sha256(token);
+    const supabase = getServiceClient();
+
+    const { data: item, error: itemErr } = await supabase
+      .from('work_items')
+      .select(`
+        id, title, description, customer_name, address, location,
+        price, quoted_price, op_status, preferred_date,
+        quote_expires_at, quoted_at, business_id,
+        deposit_confirmed_at, customer_accepted_at
+      `)
+      .eq('quote_token_hash', tokenHash)
+      .single();
+
+    if (itemErr || !item) {
+      return errorResponse('Unable to process this request');
+    }
+
+    const isExpired = item.quote_expires_at && new Date(item.quote_expires_at) < new Date();
+
+    // Load business name + settings in one query
+    const { data: biz } = await supabase
+      .from('businesses')
+      .select('name, settings')
+      .eq('id', item.business_id)
+      .single();
+
+    const s = biz?.settings || {};
+    const stripeEnabled = !!(s.stripeEnabled && s.stripePublishableKey);
+    const requireDeposit = !!(stripeEnabled && s.requireDeposit);
+    const depositPercent = s.depositPercent ?? 50;
+
+    return jsonResponse({
+      workItem: {
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        customerName: item.customer_name,
+        address: item.address,
+        location: item.location,
+        price: item.quoted_price || item.price,
+        preferredDate: item.preferred_date,
+        status: item.op_status,
+      },
+      quote: {
+        expiresAt: item.quote_expires_at,
+        quotedAt: item.quoted_at,
+        isExpired,
+        accepted: !!item.customer_accepted_at,
+      },
+      business: {
+        name: biz?.name || 'Your contractor',
+      },
+      deposit: {
+        required: requireDeposit,
+        percent: depositPercent,
+        alreadyPaid: !!item.deposit_confirmed_at,
+        // Only expose the publishable key (safe for client) - never the secret
+        stripePublishableKey: stripeEnabled ? s.stripePublishableKey : null,
+      },
+    });
+  } catch (e) {
+    console.error('get-work-item-quote error:', e);
+    return errorResponse('Server error', 500);
+  }
+}
+
+export const config = { path: '/api/work-item-quote' };

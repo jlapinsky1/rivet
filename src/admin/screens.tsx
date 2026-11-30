@@ -445,6 +445,9 @@ export function SettingsScreen({
           {activeSection === 'Service Area' && (
             <ServiceAreaAdmin />
           )}
+          {activeSection === 'Integrations' && (
+            <IntegrationsSettings settings={settings} onSave={save} />
+          )}
         </div>
       </div>
     </div>
@@ -829,6 +832,108 @@ function ProfitabilityPlanner({ settings, onSave }: { settings: any; onSave: (u:
 }
 
 /* ===== MILEAGE CALCULATOR ===== */
+/* ===== INTEGRATIONS SETTINGS ===== */
+function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u: Record<string, any>) => void }) {
+  const stripeEnabled = settings.stripeEnabled ?? false;
+  const [showSecret, setShowSecret] = useState(false);
+
+  return (
+    <div className="settings-section">
+      <h3>Payments</h3>
+      <p className="settings-description">Connect Stripe to collect deposits and accept card payments from customers.</p>
+
+      <div className="settings-field">
+        <label className="toggle-label">
+          <span>Enable Stripe payments</span>
+          <input type="checkbox" checked={stripeEnabled} onChange={e => onSave({ stripeEnabled: e.target.checked })} />
+        </label>
+      </div>
+
+      {stripeEnabled && (
+        <>
+          <div className="settings-field">
+            <label>Publishable key</label>
+            <input
+              type="text"
+              value={settings.stripePublishableKey ?? ''}
+              onChange={e => onSave({ stripePublishableKey: e.target.value })}
+              placeholder="pk_live_..."
+              spellCheck={false}
+            />
+            <small className="settings-hint">Find this in your <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noreferrer">Stripe Dashboard</a> under API keys.</small>
+          </div>
+          <div className="settings-field">
+            <label>Secret key</label>
+            <div className="secret-key-row">
+              <input
+                type={showSecret ? 'text' : 'password'}
+                value={settings.stripeSecretKey ?? ''}
+                onChange={e => onSave({ stripeSecretKey: e.target.value })}
+                placeholder="sk_live_..."
+                spellCheck={false}
+              />
+              <button className="btn-show-secret" onClick={() => setShowSecret(!showSecret)}>{showSecret ? 'Hide' : 'Show'}</button>
+            </div>
+            <small className="settings-hint">Never share this key. It is stored securely and only used server-side.</small>
+          </div>
+          <div className="settings-field">
+            <label>Webhook secret (optional)</label>
+            <input
+              type="text"
+              value={settings.stripeWebhookSecret ?? ''}
+              onChange={e => onSave({ stripeWebhookSecret: e.target.value })}
+              placeholder="whsec_..."
+              spellCheck={false}
+            />
+            <small className="settings-hint">
+              For deposit verification. Set up a webhook endpoint at <code>/api/stripe-work-item-webhook</code> in your Stripe Dashboard.
+            </small>
+          </div>
+
+          <h3 style={{ marginTop: 32 }}>Deposit Settings</h3>
+          <div className="settings-field">
+            <label className="toggle-label">
+              <span>Require deposit before accepting quotes</span>
+              <input type="checkbox" checked={settings.requireDeposit ?? false} onChange={e => onSave({ requireDeposit: e.target.checked })} />
+            </label>
+            <small className="settings-hint">When enabled, customers must pay a deposit to accept their estimate.</small>
+          </div>
+
+          {(settings.requireDeposit ?? false) && (
+            <div className="settings-field">
+              <label>Deposit percentage</label>
+              <div className="price-input">
+                <input type="number" min={10} max={100} step={5} value={settings.depositPercent ?? 50} onChange={e => onSave({ depositPercent: Number(e.target.value) })} />
+                <span>%</span>
+              </div>
+              <small className="settings-hint">Percentage of the quoted price due upfront. Remaining balance is due after service.</small>
+            </div>
+          )}
+
+          <h3 style={{ marginTop: 32 }}>Credit Card Fee Markup</h3>
+          <p className="settings-description">Pass Stripe processing fees through to your customers so your margin stays clean.</p>
+          <div className="settings-field">
+            <label className="toggle-label">
+              <span>Add CC fee markup to quotes</span>
+              <input type="checkbox" checked={settings.ccFeeMarkupEnabled ?? false} onChange={e => onSave({ ccFeeMarkupEnabled: e.target.checked })} />
+            </label>
+          </div>
+          {(settings.ccFeeMarkupEnabled ?? false) && (
+            <div className="settings-field">
+              <label>Markup percentage</label>
+              <div className="price-input">
+                <input type="number" min={0} max={10} step={0.1} value={settings.ccFeeMarkupPercent ?? 3} onChange={e => onSave({ ccFeeMarkupPercent: Number(e.target.value) })} />
+                <span>%</span>
+              </div>
+              <small className="settings-hint">Stripe charges ~2.9% + 30c. Setting this to 3% covers the fee. The markup is added to the customer-facing price automatically when you send a quote.</small>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 const VEHICLE_PRESETS: Record<string, { mpg: number; maintenance: number }> = {
   'Work truck (diesel)': { mpg: 14, maintenance: 0.15 },
   'Work truck (gas)':   { mpg: 17, maintenance: 0.13 },

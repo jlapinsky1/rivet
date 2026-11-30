@@ -55,6 +55,22 @@ export default async function handler(req) {
       return errorResponse('Work item not found', 404);
     }
 
+    // Load business settings for CC fee markup
+    const { data: biz } = await supabase
+      .from('businesses')
+      .select('name, settings')
+      .eq('id', businessId)
+      .single();
+
+    const bizSettings = biz?.settings || {};
+
+    // Apply CC fee markup if enabled (e.g., 3% Stripe processing fee baked into quote)
+    let customerPrice = approvedPrice;
+    if (bizSettings.ccFeeMarkupEnabled && bizSettings.ccFeeMarkupPercent > 0) {
+      const markup = approvedPrice * (bizSettings.ccFeeMarkupPercent / 100);
+      customerPrice = Math.round((approvedPrice + markup) * 100) / 100;
+    }
+
     // Generate secure quote token
     const rawToken = generateToken();
     const tokenHash = await sha256(rawToken);
@@ -62,12 +78,13 @@ export default async function handler(req) {
     const expiresAt = new Date(now);
     expiresAt.setDate(expiresAt.getDate() + (expiresInDays || 7));
 
-    // Update work item atomically
+    // Update work item: price stays as contractor's internal price,
+    // quoted_price is what the customer sees (with CC markup if applicable)
     const { error: updateErr } = await supabase
       .from('work_items')
       .update({
         op_status: 'quoted',
-        quoted_price: approvedPrice,
+        quoted_price: customerPrice,
         price: approvedPrice,
         quote_token_hash: tokenHash,
         quote_expires_at: expiresAt.toISOString(),
@@ -81,13 +98,6 @@ export default async function handler(req) {
       return errorResponse('Failed to update work item', 500);
     }
 
-    // Load business name for the email
-    const { data: biz } = await supabase
-      .from('businesses')
-      .select('name')
-      .eq('id', businessId)
-      .single();
-
     const businessName = biz?.name || 'Your contractor';
 
     // Send the customer email
@@ -97,7 +107,7 @@ export default async function handler(req) {
       customerName: item.customer_name,
       customerEmail: item.email,
       title: item.title,
-      approvedPrice,
+      approvedPrice: customerPrice,
       quoteUrl,
       businessName,
       message,
@@ -108,6 +118,8 @@ export default async function handler(req) {
       success: true,
       quoteToken: rawToken,
       quoteUrl,
+      customerPrice,
+      ccMarkupApplied: customerPrice !== approvedPrice,
       emailSent: emailResult.ok || false,
       emailError: emailResult.error || null,
     });
