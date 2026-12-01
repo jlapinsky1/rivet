@@ -108,7 +108,7 @@ export default async function handler(req) {
     // Reuse existing PaymentIntent if one exists (idempotent)
     if (item.stripe_payment_intent_id) {
       try {
-        const existing = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id, { stripeAccount });
+        const existing = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id, {}, { stripeAccount });
         if (['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(existing.status)) {
           return jsonResponse({
             success: true,

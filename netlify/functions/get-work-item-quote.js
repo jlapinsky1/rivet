@@ -52,12 +52,14 @@ export default async function handler(req) {
         const { secretKey } = getStripeMode();
         const Stripe = (await import('stripe')).default;
         const stripe = new Stripe(secretKey);
-        const pi = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id, {
-          stripeAccount: s.stripeAccountId,
-        });
+        const pi = await stripe.paymentIntents.retrieve(
+          item.stripe_payment_intent_id,
+          {},
+          { stripeAccount: s.stripeAccountId },
+        );
         if (pi.status === 'succeeded') {
           const now = new Date().toISOString();
-          await supabase
+          const { error: markErr } = await supabase
             .from('work_items')
             .update({
               op_status: 'approved',
@@ -67,6 +69,7 @@ export default async function handler(req) {
             })
             .eq('id', item.id)
             .eq('business_id', item.business_id);
+          if (markErr) throw markErr;
           item.op_status = 'approved';
           item.customer_accepted_at = item.customer_accepted_at || now;
           item.deposit_confirmed_at = now;
