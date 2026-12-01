@@ -904,9 +904,14 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
               {disconnecting ? 'Disconnecting...' : 'Disconnect'}
             </button>
           ) : isPending ? (
-            <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
-              {connecting ? 'Redirecting...' : 'Continue Setup'}
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
+                {connecting ? 'Redirecting...' : 'Continue Setup'}
+              </button>
+              <button className="btn-disconnect" onClick={handleDisconnect} disabled={disconnecting}>
+                {disconnecting ? 'Resetting...' : 'Start Over'}
+              </button>
+            </div>
           ) : (
             <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
               {connecting ? 'Redirecting...' : 'Connect with Stripe'}
