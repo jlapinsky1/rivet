@@ -681,16 +681,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 </button>
                 {!scopeLoading && !scopeAnalysis?.readyToQuote && (
                   <div className="review-action-hint" style={{ marginTop: 12 }}>
-                    <p className="review-hint-text" style={{ marginBottom: 10 }}>
-                      Still blocked? You can move forward and quote manually.
-                    </p>
-                    <button
-                      className="btn-primary-cta take"
-                      type="button"
-                      onClick={() => setReviewOverride(true)}
-                    >
-                      Quote Anyway <ArrowRight size={17} />
-                    </button>
+                    <p className="review-hint-text">Still blocked? Use Quote Anyway in the action bar below.</p>
                   </div>
                 )}
               </div>
@@ -910,14 +901,30 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </button>
           </div>
         ) : (
-          <div className="drawer-actions">
+          <div className={`drawer-actions ${effectiveRec === 'review' && !reviewOverride ? 'triple' : ''}`}>
             <button className="btn-secondary" onClick={requestDecline} disabled={actionLoading || !!actionPrompt || showReasonPicker}>
               Decline
             </button>
-            {effectiveRec === 'review' && contactHref ? (
-              <a className={`btn-primary-cta ${effectiveRec}`} href={contactHref}>
-                {ctaLabel}<ArrowRight size={17} />
-              </a>
+            {effectiveRec === 'review' && !reviewOverride ? (
+              <>
+                {contactHref ? (
+                  <a className={`btn-primary-cta ${effectiveRec}`} href={contactHref}>
+                    {ctaLabel}<ArrowRight size={17} />
+                  </a>
+                ) : (
+                  <button className={`btn-primary-cta ${effectiveRec}`} disabled>
+                    Contact Customer
+                  </button>
+                )}
+                <button
+                  className="btn-primary-cta take"
+                  type="button"
+                  onClick={() => setReviewOverride(true)}
+                  disabled={actionLoading || !!actionPrompt || showReasonPicker}
+                >
+                  Quote Anyway <ArrowRight size={17} />
+                </button>
+              </>
             ) : (
               <button
                 className={`btn-primary-cta ${effectiveRec}${sendBlock.blocked ? ' cta-blocked' : ''}`}

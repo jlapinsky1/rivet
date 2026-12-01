@@ -672,6 +672,10 @@ img { display: block; max-width: 100%; }
   position: sticky; bottom: 0; z-index: 4;
 }
 .drawer-actions .btn-primary-cta, .drawer-actions .btn-secondary { flex: 1; }
+.drawer-actions.triple .btn-primary-cta,
+.drawer-actions.triple .btn-secondary {
+  min-width: 0;
+}
 
 /* ===== PLACEHOLDER ===== */
 .placeholder-page {
