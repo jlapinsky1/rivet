@@ -141,11 +141,10 @@ export default async function handler(req) {
     }
 
     // Create an account link for Stripe-hosted onboarding
-    const accountLink = await stripe.accountLinks.create({
-      account: accountId,
-      type: 'account_onboarding',
-      refresh_url: `${siteUrl}/admin?tab=settings&section=Integrations&stripe=refresh`,
-      return_url: `${siteUrl}/api/stripe-connect-callback?account=${accountId}&business=${businessId}`,
+    const accountLink = await createAccountOnboardingLink(stripe, {
+      accountId,
+      siteUrl,
+      businessId,
     });
 
     return jsonResponse({ url: accountLink.url });
@@ -269,6 +268,33 @@ function buildAccountConfiguration() {
     configuration.customer = {};
   }
   return configuration;
+}
+
+async function createAccountOnboardingLink(stripe, { accountId, siteUrl, businessId }) {
+  const baseParams = {
+    account: accountId,
+    type: 'account_onboarding',
+    refresh_url: `${siteUrl}/admin?tab=settings&section=Integrations&stripe=refresh`,
+    return_url: `${siteUrl}/api/stripe-connect-callback?account=${accountId}&business=${businessId}`,
+  };
+
+  try {
+    // Ask Stripe to collect only currently-required fields for better repeat UX.
+    return await stripe.accountLinks.create({
+      ...baseParams,
+      collection_options: {
+        fields: 'currently_due',
+        future_requirements: 'omit',
+      },
+    });
+  } catch (err) {
+    const msg = String(err?.message || '');
+    // Some Stripe account/API combinations may not support collection_options yet.
+    if (msg.includes('collection_options') || msg.includes('future_requirements')) {
+      return stripe.accountLinks.create(baseParams);
+    }
+    throw err;
+  }
 }
 
 export const config = { path: '/api/stripe-connect-start' };
