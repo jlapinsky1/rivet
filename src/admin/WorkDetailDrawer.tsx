@@ -53,7 +53,7 @@ function money(amount: number) {
   return `$${amount.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 }
 
-function stageCallout(item: WorkItem, balanceDue: number | null): { tone: 'take' | 'take_at_price' | 'review' | 'pass'; label: string; sentence: string } | null {
+function stageCallout(item: WorkItem, balanceDue: number | null, canInvoice: boolean): { tone: 'take' | 'take_at_price' | 'review' | 'pass'; label: string; sentence: string } | null {
   const when = parsePreferred(item.preferredDate);
   const whenLabel = when
     ? new Date(`${when.date}T${when.time || '00:00'}:00`).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: when.time ? 'numeric' : undefined, minute: when.time ? '2-digit' : undefined })
@@ -76,12 +76,22 @@ function stageCallout(item: WorkItem, balanceDue: number | null): { tone: 'take'
         return { tone: 'take', label: 'Paid', sentence: 'This job is done and paid. Nothing left to collect.' };
       }
       if (item.billingStatus === 'payment_pending') {
-        return { tone: 'review', label: 'Invoice sent', sentence: 'Waiting on the customer to pay the link you sent.' };
+        return { tone: 'review', label: 'Invoice sent', sentence: 'Waiting on the customer to pay the link you already sent.' };
       }
-      if (balanceDue != null && balanceDue > 0) {
-        return { tone: 'take_at_price', label: 'Balance due', sentence: `The work is done. Send the remaining ${money(balanceDue)}.` };
+      if (item.billingStatus === 'overdue') {
+        return { tone: 'review', label: 'Invoice overdue', sentence: 'The invoice is already out and past due.' };
       }
-      return { tone: 'take_at_price', label: 'Ready to invoice', sentence: 'The work is done. Send the invoice.' };
+      if (item.billingStatus === 'partially_paid' && !(balanceDue != null && balanceDue > 0)) {
+        return { tone: 'review', label: 'Partly paid', sentence: 'A payment is already on this job. There is no remaining balance ready to bill from here.' };
+      }
+      if (canInvoice && balanceDue != null && balanceDue > 0) {
+        return { tone: 'take_at_price', label: 'Balance due', sentence: `This job is complete. ${money(balanceDue)} is still unbilled.` };
+      }
+      if (canInvoice) {
+        const openAmount = Number(item.quotedPrice ?? item.price);
+        return { tone: 'take_at_price', label: 'Not invoiced', sentence: Number.isFinite(openAmount) && openAmount > 0 ? `This job is complete. ${money(openAmount)} has not been billed.` : 'This job is complete and has not been billed.' };
+      }
+      return { tone: 'take', label: 'Done', sentence: 'This job is complete. There is no invoice to send.' };
     case 'declined':
       return { tone: 'pass', label: 'Declined', sentence: 'This job is closed.' };
     default:
@@ -439,6 +449,18 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const balanceDue = item.depositConfirmedAt && item.depositAmount
     ? Math.round(((item.quotedPrice ?? item.price) - item.depositAmount) * 100) / 100
     : null;
+  const invoiceAmount = balanceDue != null && balanceDue > 0
+    ? balanceDue
+    : Number(item.quotedPrice ?? item.price);
+  const hasKnownRemainder = balanceDue != null && balanceDue > 0;
+  const canInvoice = !isCommercial
+    && !!item.email
+    && Number.isFinite(invoiceAmount)
+    && invoiceAmount > 0
+    && item.billingStatus !== 'paid'
+    && item.billingStatus !== 'payment_pending'
+    && item.billingStatus !== 'overdue'
+    && (item.billingStatus !== 'partially_paid' || hasKnownRemainder);
   // If agent says scope is ready OR owner manually overrides, make the job quotable in UI
   // (recommendation remains 'review' in DB for analysis/training).
   const effectiveRec = ((scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote || reviewOverride)
@@ -446,7 +468,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     : item.recommendation;
   const copy = recCopy(effectiveRec, item.rate, item.suggestedPrice, item.price, item.lookFirst, item.walkAwayPrice);
   const jobSummary = (contractorNotes || item.contractorNotes || item.customerNotes || item.description || '').trim();
-  const stage = stageCallout(item, balanceDue);
+  const stage = stageCallout(item, balanceDue, canInvoice);
   const sentenceIsRedundant = !item.walkAwayPrice && (effectiveRec === 'take' || effectiveRec === 'take_at_price');
 
   // Mirrors getSendBlockForState from estimateState.js.
@@ -1037,6 +1059,21 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </button>
             <button className="btn-primary-cta take" onClick={() => setShowCloseOut(true)}>
               Mark Complete <ArrowRight size={17} />
+            </button>
+          </div>
+        ) : item.opStatus === 'completed' && canInvoice ? (
+          <div className="drawer-actions">
+            <button className="btn-secondary" onClick={onClose}>Close</button>
+            <button
+              className="btn-primary-cta review"
+              onClick={requestCustomerPayment}
+              disabled={paymentLoading}
+            >
+              {paymentLoading
+                ? 'Sending...'
+                : balanceDue != null && balanceDue > 0
+                  ? `Send $${balanceDue.toLocaleString()}`
+                  : 'Send Invoice'} <ArrowRight size={17} />
             </button>
           </div>
         ) : item.opStatus === 'quoted' ? (
