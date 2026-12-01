@@ -43,7 +43,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/login/],
         runtimeCaching: [
           {
-            // NetworkFirst for Netlify Function API calls
+            // Let Stripe Connect calls bypass SW entirely (slow external API)
+            urlPattern: /\/api\/stripe-/,
+            handler: 'NetworkOnly',
+          },
+          {
+            // NetworkFirst for other Netlify Function API calls
             urlPattern: /\/api\//,
             handler: 'NetworkFirst',
             options: {
