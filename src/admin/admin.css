@@ -791,6 +791,7 @@ img { display: block; max-width: 100%; }
 }
 .billing-badge.not_invoiced { color: var(--text-faint); background: var(--bg-page); }
 .billing-badge.deposit_pending { color: var(--review-dark); background: var(--review-bg); }
+.billing-badge.payment_pending { color: #4a5b78; background: #eef2f8; }
 .billing-badge.partially_paid { color: #4a5b78; background: #eef2f8; }
 .billing-badge.paid { color: var(--take-dark); background: var(--take-bg); }
 .billing-badge.overdue { color: var(--pass-dark); background: var(--pass-bg); }

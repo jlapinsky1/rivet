@@ -277,6 +277,13 @@ const supabaseRepo = {
     });
   },
 
+  async requestWorkItemPayment(workItemId, amount) {
+    return adminFetch('/api/request-work-item-payment', {
+      method: 'POST',
+      body: JSON.stringify({ workItemId, amount }),
+    });
+  },
+
   async stripeConnectStart() {
     return adminFetch('/api/stripe-connect-start', { method: 'POST' });
   },

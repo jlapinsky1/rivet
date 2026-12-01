@@ -53,6 +53,10 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [closeOutNotes, setCloseOutNotes] = useState('');
   const [closeOutLoading, setCloseOutLoading] = useState(false);
   const [closeOutError, setCloseOutError] = useState<string | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState(String(item.price));
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
 
   const { business, user } = useAuth();
   const businessId = business?.businessId ?? 'default';
@@ -241,6 +245,31 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       setCloseOutError(err.message || 'Close-out failed');
     } finally {
       setCloseOutLoading(false);
+    }
+  }
+
+  async function requestCustomerPayment() {
+    setPaymentLoading(true);
+    setPaymentError(null);
+    setPaymentSuccess(null);
+    try {
+      const repo = await getRepo();
+      const amount = Number(paymentAmount);
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid payment amount');
+      const result = await repo.requestWorkItemPayment(item.id, amount);
+      setPaymentSuccess(
+        result?.emailSent
+          ? 'Payment link sent to customer.'
+          : 'Payment link created. Copy and send it manually if email delivery is disabled.'
+      );
+      if (result?.checkoutUrl) {
+        await navigator.clipboard.writeText(result.checkoutUrl).catch(() => {});
+      }
+      onActionComplete?.();
+    } catch (err: any) {
+      setPaymentError(err?.message || 'Failed to request payment');
+    } finally {
+      setPaymentLoading(false);
     }
   }
 
@@ -797,6 +826,34 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 <h3>Close out job</h3>
                 <span>Records actuals so estimates improve</span>
               </div>
+              {!isCommercial && item.billingStatus !== 'paid' && (
+                <div className="closeout-form" style={{ marginBottom: 16 }}>
+                  <p className="closeout-why" style={{ marginBottom: 10 }}>
+                    No-deposit flow: send a payment link when you're ready to charge the customer.
+                  </p>
+                  <label>
+                    Amount to charge ($)
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      value={paymentAmount}
+                      onChange={e => setPaymentAmount(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="closeout-trigger-btn"
+                    onClick={requestCustomerPayment}
+                    disabled={paymentLoading}
+                    type="button"
+                    style={{ marginTop: 8 }}
+                  >
+                    {paymentLoading ? <><Loader2 size={14} className="spin" /> Sending...</> : 'Send payment link'}
+                  </button>
+                  {paymentError && <p className="closeout-error">{paymentError}</p>}
+                  {paymentSuccess && <p className="drawer-action-feedback success" style={{ marginTop: 8 }}>{paymentSuccess}</p>}
+                </div>
+              )}
               {!showCloseOut ? (
                 <button className="closeout-trigger-btn" onClick={() => setShowCloseOut(true)}>
                   Mark job complete &amp; record actuals

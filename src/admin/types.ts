@@ -5,7 +5,7 @@ export type Recommendation = 'take' | 'take_at_price' | 'review' | 'pass';
 export type WorkSource = 'customer_request' | 'commercial_work_order' | 'owner_created';
 export type CustomerType = 'individual' | 'organization';
 export type OperationalStatus = 'needs_review' | 'quoted' | 'approved' | 'scheduled' | 'in_progress' | 'completed' | 'declined';
-export type BillingStatus = 'not_invoiced' | 'deposit_pending' | 'partially_paid' | 'paid' | 'overdue';
+export type BillingStatus = 'not_invoiced' | 'deposit_pending' | 'payment_pending' | 'partially_paid' | 'paid' | 'overdue';
 
 export type ReasonItem = { icon: 'check' | 'caution' | 'x'; text: string };
 

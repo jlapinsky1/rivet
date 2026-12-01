@@ -45,6 +45,7 @@ export function billingStatusLabel(status: BillingStatus) {
   const labels: Record<BillingStatus, string> = {
     not_invoiced: 'Not Invoiced',
     deposit_pending: 'Deposit Pending',
+    payment_pending: 'Payment Requested',
     partially_paid: 'Partially Paid',
     paid: 'Paid',
     overdue: 'Overdue',

@@ -130,8 +130,25 @@ async function handleDepositSucceeded(event, supabase) {
   const pi = event.data?.object;
   const workItemId = pi?.metadata?.work_item_id;
   const businessId = pi?.metadata?.business_id;
+  const eventType = pi?.metadata?.type;
 
-  if (!workItemId || !businessId || pi?.metadata?.type !== 'work_item_deposit') {
+  if (!workItemId || !businessId) {
+    return;
+  }
+
+  if (eventType === 'work_item_final_payment') {
+    await supabase
+      .from('work_items')
+      .update({
+        billing_status: 'paid',
+      })
+      .eq('id', Number(workItemId))
+      .eq('business_id', businessId);
+    console.log(`Final payment confirmed for work item ${workItemId}, business ${businessId}`);
+    return;
+  }
+
+  if (eventType !== 'work_item_deposit') {
     return; // Not a work item deposit
   }
 
