@@ -11,6 +11,7 @@ import { getStripeMode } from './_shared/stripe.js';
  * POST /api/stripe-connect-start
  */
 export default async function handler(req) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
 
   try {
