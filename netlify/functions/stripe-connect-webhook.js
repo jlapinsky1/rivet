@@ -23,17 +23,33 @@ export default async function handler(req) {
   try {
     const body = await req.text();
     const sig = req.headers.get('stripe-signature');
+    const Stripe = (await import('stripe')).default;
+    const stripe = new Stripe(secretKey);
+    const preview = JSON.parse(body);
+    const supabase = getServiceClient();
 
-    let event;
-    if (webhookSecret && sig) {
-      const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(secretKey);
-      event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
-    } else {
-      event = JSON.parse(body);
+    // Stripe Workbench "thin" destinations send v2.core.event notifications.
+    // constructEvent rejects those and Stripe retries them as 400s.
+    if (preview?.object === 'v2.core.event') {
+      const notification = webhookSecret && sig
+        ? stripe.parseEventNotification(body, sig, webhookSecret)
+        : preview;
+      const accountId = notification.related_object?.type === 'v2.core.account'
+        ? notification.related_object.id
+        : null;
+      if (accountId && String(notification.type || '').includes('account')) {
+        await handleAccountUpdated(
+          { data: { object: { id: accountId } }, account: accountId },
+          supabase,
+          secretKey,
+        );
+      }
+      return jsonResponse({ received: true, type: notification.type });
     }
 
-    const supabase = getServiceClient();
+    const event = webhookSecret && sig
+      ? stripe.webhooks.constructEvent(body, sig, webhookSecret)
+      : preview;
 
     // --- Account onboarding complete: enable payments ---
     if (event.type === 'account.updated') {
