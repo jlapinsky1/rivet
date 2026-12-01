@@ -53,10 +53,14 @@ export async function verifyBusinessMember(req, { businessId: explicitBusinessId
   if (error || !user) return null;
 
   // Resolve business_id: explicit param > header
-  const requestedBusinessId = explicitBusinessId
+  const rawBusinessId = explicitBusinessId
     || req.headers.get('x-business-id');
+  const requestedBusinessId = (rawBusinessId || '').trim();
+  const hasRequestedBusinessId = !!requestedBusinessId
+    && requestedBusinessId !== 'undefined'
+    && requestedBusinessId !== 'null';
 
-  if (!requestedBusinessId) {
+  if (!hasRequestedBusinessId) {
     // No business_id provided - auto-select if user has exactly one business
     const { data: memberships, error: memErr } = await supabase
       .from('business_memberships')
@@ -93,10 +97,11 @@ export async function verifyBusinessMember(req, { businessId: explicitBusinessId
     .eq('user_id', user.id);
 
   if (memErr || listErr || !memberships?.length) return null;
-  if (memberships.length === 1) {
-    return { user, businessId: memberships[0].business_id };
-  }
-  return null;
+
+  // Header can be stale while auth is still valid; use first real membership.
+  // This favors keeping authenticated users working over hard-failing on a bad
+  // selected-business header value.
+  return { user, businessId: memberships[0].business_id };
 }
 
 /**
