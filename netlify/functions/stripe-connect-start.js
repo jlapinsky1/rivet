@@ -52,13 +52,6 @@ export default async function handler(req) {
       const account = await stripe.accounts.create({
         type: 'standard',
         email: settings.email || member.user.email,
-        business_profile: {
-          name: biz?.name || undefined,
-        },
-        capabilities: {
-          card_payments: { requested: true },
-          transfers: { requested: true },
-        },
       });
 
       accountId = account.id;
