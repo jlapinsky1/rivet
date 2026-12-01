@@ -1,4 +1,4 @@
-import { verifyBusinessMember, getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
 
 /**
@@ -18,14 +18,44 @@ export default async function handler(req) {
     if (!authHeader?.startsWith('Bearer ')) {
       return errorResponse('Unauthorized: missing Bearer token', 401);
     }
+    const token = authHeader.slice(7);
+    const requestedBusinessId = (req.headers.get('x-business-id') || '').trim();
+    const supabase = getServiceClient();
 
-    const member = await verifyBusinessMember(req);
-    if (!member) {
-      const businessHeader = req.headers.get('x-business-id');
-      const hint = businessHeader
-        ? 'invalid token or no access to selected business'
-        : 'no business selected or user has no business membership';
-      return errorResponse(`Unauthorized: ${hint}`, 401);
+    const { data: authData, error: authErr } = await supabase.auth.getUser(token);
+    const user = authData?.user || null;
+    if (authErr || !user) {
+      const issuerHost = getJwtIssuerHost(token);
+      const backendHost = getSupabaseHost(process.env.SUPABASE_URL);
+      if (issuerHost && backendHost && issuerHost !== backendHost) {
+        return errorResponse(
+          `Unauthorized: token issuer (${issuerHost}) does not match backend Supabase project (${backendHost})`,
+          401
+        );
+      }
+      return errorResponse(`Unauthorized: token rejected by backend Supabase (${authErr?.message || 'no user'})`, 401);
+    }
+
+    const { data: memberships, error: memErr } = await supabase
+      .from('business_memberships')
+      .select('business_id')
+      .eq('user_id', user.id);
+
+    if (memErr || !memberships?.length) {
+      return errorResponse('Unauthorized: user has no business memberships', 401);
+    }
+
+    let businessId = null;
+    if (requestedBusinessId) {
+      const matched = memberships.find((m) => m.business_id === requestedBusinessId);
+      if (!matched) {
+        return errorResponse(`Unauthorized: selected business (${requestedBusinessId}) not in user memberships`, 401);
+      }
+      businessId = requestedBusinessId;
+    } else if (memberships.length === 1) {
+      businessId = memberships[0].business_id;
+    } else {
+      return errorResponse('Unauthorized: multiple businesses found; select a business and retry', 401);
     }
 
     const { secretKey, mode } = getStripeMode();
@@ -40,11 +70,10 @@ export default async function handler(req) {
     const Stripe = (await import('stripe')).default;
     const stripe = new Stripe(secretKey);
 
-    const supabase = getServiceClient();
     const { data: biz } = await supabase
       .from('businesses')
       .select('name, settings')
-      .eq('id', member.businessId)
+      .eq('id', businessId)
       .single();
 
     const settings = biz?.settings && typeof biz.settings === 'object' && !Array.isArray(biz.settings)
@@ -64,7 +93,7 @@ export default async function handler(req) {
       await supabase
         .from('businesses')
         .update({ settings })
-        .eq('id', member.businessId);
+        .eq('id', businessId);
     }
 
     // Verify existing account is accessible with current key (catches test/live mismatch)
@@ -84,9 +113,9 @@ export default async function handler(req) {
     if (!accountId) {
       const account = await stripe.accounts.create({
         type: 'standard',
-        email: settings.email || member.user.email,
+        email: settings.email || user.email,
       }, {
-        idempotencyKey: `stripe-connect-start-${member.businessId}-${mode}`,
+        idempotencyKey: `stripe-connect-start-${businessId}-${mode}`,
       });
 
       accountId = account.id;
@@ -98,7 +127,7 @@ export default async function handler(req) {
       await supabase
         .from('businesses')
         .update({ settings })
-        .eq('id', member.businessId);
+        .eq('id', businessId);
     }
 
     // Create an account link for Stripe-hosted onboarding
@@ -106,7 +135,7 @@ export default async function handler(req) {
       account: accountId,
       type: 'account_onboarding',
       refresh_url: `${siteUrl}/admin?tab=settings&section=Integrations&stripe=refresh`,
-      return_url: `${siteUrl}/api/stripe-connect-callback?account=${accountId}&business=${member.businessId}`,
+      return_url: `${siteUrl}/api/stripe-connect-callback?account=${accountId}&business=${businessId}`,
     });
 
     return jsonResponse({ url: accountLink.url });
@@ -120,6 +149,27 @@ export default async function handler(req) {
       requestId: err?.requestId || null,
     };
     return jsonResponse({ error: details.message, details }, 500);
+  }
+}
+
+function getJwtIssuerHost(token) {
+  try {
+    const payloadB64 = token.split('.')[1];
+    if (!payloadB64) return null;
+    const normalized = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(Buffer.from(normalized, 'base64').toString('utf8'));
+    if (!json?.iss) return null;
+    return new URL(json.iss).host;
+  } catch {
+    return null;
+  }
+}
+
+function getSupabaseHost(url) {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
   }
 }
 
