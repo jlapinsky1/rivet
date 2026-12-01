@@ -43,9 +43,12 @@ export default async function handler(req) {
       .single();
 
     const s = biz?.settings || {};
-    const stripeEnabled = !!(s.stripeEnabled && s.stripePublishableKey);
+    const stripeEnabled = !!(s.stripeEnabled && s.stripeAccountId);
     const requireDeposit = !!(stripeEnabled && s.requireDeposit);
     const depositPercent = s.depositPercent ?? 50;
+
+    // Platform publishable key for Stripe Elements on the customer page
+    const stripePk = stripeEnabled ? (process.env.STRIPE_PUBLISHABLE_KEY || null) : null;
 
     return jsonResponse({
       workItem: {
@@ -72,8 +75,8 @@ export default async function handler(req) {
         required: requireDeposit,
         percent: depositPercent,
         alreadyPaid: !!item.deposit_confirmed_at,
-        // Only expose the publishable key (safe for client) - never the secret
-        stripePublishableKey: stripeEnabled ? s.stripePublishableKey : null,
+        stripePublishableKey: stripePk,
+        stripeAccountId: stripeEnabled ? s.stripeAccountId : null,
       },
     });
   } catch (e) {

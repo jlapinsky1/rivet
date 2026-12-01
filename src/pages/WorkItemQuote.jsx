@@ -75,9 +75,10 @@ export default function WorkItemQuote() {
           setState('view');
         }
 
-        // Load Stripe if deposit is required
+        // Load Stripe if deposit is required - pass connected account for Connect
         if (d.deposit.stripePublishableKey) {
-          setStripePromise(loadStripe(d.deposit.stripePublishableKey));
+          const opts = d.deposit.stripeAccountId ? { stripeAccount: d.deposit.stripeAccountId } : {};
+          setStripePromise(loadStripe(d.deposit.stripePublishableKey, opts));
         }
       } catch {
         setState('not_found');

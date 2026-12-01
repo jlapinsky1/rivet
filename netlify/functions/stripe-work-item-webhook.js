@@ -49,11 +49,11 @@ export default async function handler(req) {
       .eq('id', businessId)
       .single();
 
-    const webhookSecret = biz?.settings?.stripeWebhookSecret;
+    // Verify webhook signature using platform webhook secret
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
     if (webhookSecret) {
-      // Verify the webhook signature
       const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(biz.settings.stripeSecretKey, { apiVersion: '2025-05-28.basil' });
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
       try {
         stripe.webhooks.constructEvent(body, sig, webhookSecret);
       } catch (err) {

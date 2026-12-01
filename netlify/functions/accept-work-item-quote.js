@@ -54,7 +54,7 @@ export default async function handler(req) {
       .single();
 
     const s = biz?.settings || {};
-    const stripeEnabled = !!(s.stripeEnabled && s.stripeSecretKey);
+    const stripeEnabled = !!(s.stripeEnabled && s.stripeAccountId);
     const requireDeposit = !!(stripeEnabled && s.requireDeposit);
 
     if (!requireDeposit) {
@@ -71,9 +71,12 @@ export default async function handler(req) {
       return jsonResponse({ success: true, mode: 'accepted' });
     }
 
-    // Stripe deposit flow
+    // Stripe deposit flow - use platform key with connected account
+    const platformKey = process.env.STRIPE_SECRET_KEY;
+    if (!platformKey) return errorResponse('Stripe not configured on platform', 500);
     const Stripe = (await import('stripe')).default;
-    const stripe = new Stripe(s.stripeSecretKey, { apiVersion: '2025-05-28.basil' });
+    const stripe = new Stripe(platformKey);
+    const stripeAccount = s.stripeAccountId;
 
     const depositPercent = s.depositPercent ?? 50;
     const depositCents = Math.floor(Math.round(quotePrice * 100) * depositPercent / 100);
@@ -85,7 +88,7 @@ export default async function handler(req) {
         email: item.email || undefined,
         name: item.customer_name || undefined,
         metadata: { work_item_id: String(item.id) },
-      });
+      }, { stripeAccount });
       customerId = customer.id;
       await supabase
         .from('work_items')
@@ -96,7 +99,7 @@ export default async function handler(req) {
     // Reuse existing PaymentIntent if one exists (idempotent)
     if (item.stripe_payment_intent_id) {
       try {
-        const existing = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id);
+        const existing = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id, { stripeAccount });
         if (['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(existing.status)) {
           return jsonResponse({
             success: true,
@@ -128,7 +131,7 @@ export default async function handler(req) {
         type: 'work_item_deposit',
       },
       automatic_payment_methods: { enabled: true },
-    });
+    }, { stripeAccount });
 
     await supabase
       .from('work_items')

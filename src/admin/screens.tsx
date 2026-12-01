@@ -834,70 +834,87 @@ function ProfitabilityPlanner({ settings, onSave }: { settings: any; onSave: (u:
 /* ===== MILEAGE CALCULATOR ===== */
 /* ===== INTEGRATIONS SETTINGS ===== */
 function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u: Record<string, any>) => void }) {
-  const stripeEnabled = settings.stripeEnabled ?? false;
-  const [showSecret, setShowSecret] = useState(false);
+  const isConnected = !!settings.stripeAccountId;
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  // Check URL params for Stripe Connect callback result
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const stripeResult = params.get('stripe');
+    if (stripeResult === 'success' || stripeResult === 'error' || stripeResult === 'cancelled') {
+      // Clean the URL without reloading
+      const url = new URL(window.location.href);
+      url.searchParams.delete('stripe');
+      window.history.replaceState({}, '', url.toString());
+      if (stripeResult === 'success') {
+        // Reload settings to pick up the new stripeAccountId
+        window.location.reload();
+      }
+    }
+  }, []);
+
+  async function handleConnect() {
+    setConnecting(true);
+    try {
+      const repo = (await import('../utils/repository')).getRepo();
+      const { url } = await (await repo).stripeConnectStart();
+      window.location.href = url;
+    } catch {
+      setConnecting(false);
+    }
+  }
+
+  async function handleDisconnect() {
+    if (!confirm('Disconnect Stripe? Customers will no longer be able to pay deposits online.')) return;
+    setDisconnecting(true);
+    try {
+      const repo = (await import('../utils/repository')).getRepo();
+      await (await repo).stripeConnectDisconnect();
+      window.location.reload();
+    } catch {
+      setDisconnecting(false);
+    }
+  }
 
   return (
     <div className="settings-section">
-      <div className="integrations-header">
-        <div>
-          <h3>Payments</h3>
-          <p className="settings-description">Collect deposits and accept card payments from customers.</p>
+      <h3>Payments</h3>
+      <p className="settings-description">Collect deposits and accept card payments from customers.</p>
+
+      <div className="stripe-connect-card">
+        <div className="stripe-connect-row">
+          <div className="stripe-connect-info">
+            <span className="stripe-badge">stripe</span>
+            {isConnected
+              ? <span className="stripe-status connected">Connected</span>
+              : <span className="stripe-status">Not connected</span>
+            }
+          </div>
+          {isConnected ? (
+            <button className="btn-disconnect" onClick={handleDisconnect} disabled={disconnecting}>
+              {disconnecting ? 'Disconnecting...' : 'Disconnect'}
+            </button>
+          ) : (
+            <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
+              {connecting ? 'Redirecting...' : 'Connect with Stripe'}
+            </button>
+          )}
         </div>
-        <svg className="stripe-wordmark" viewBox="0 0 60 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Powered by Stripe">
-          <rect width="60" height="25" rx="4" fill="#635bff"/>
-          <path d="M8.5 10.3c0-.7.6-1 1.5-1 1.3 0 3 .4 4.3 1.1V6.6c-1.5-.6-2.9-.8-4.3-.8C6.8 5.8 4.5 7.5 4.5 10.5c0 4.6 6.4 3.9 6.4 5.9 0 .8-.7 1.1-1.7 1.1-1.5 0-3.4-.6-4.9-1.4v3.9c1.7.7 3.3 1 4.9 1 3.3 0 5.6-1.6 5.6-4.7 0-5-6.3-4.1-6.3-6zm13.4-1.6c-1.1 0-1.8.5-2.2 1l-.2-.8h-3.5v14.6l4-.8v-3.6c.4.3 1 .7 2 .7 2 0 3.8-1.6 3.8-5.1-.1-3.3-1.9-5-3.9-5zm-.7 7.7c-.7 0-1.1-.2-1.3-.6v-4.5c.3-.4.7-.6 1.3-.6 1 0 1.7 1.1 1.7 2.8 0 1.8-.7 2.9-1.7 2.9zm11-7.6h4v-3l-4 .9v2.1zm0 .7h4V20h-4V9.5zm7.7 1.1l-.3-1.1h-3.4V20h4v-7.2c.9-1.2 2.5-1 3-.8V8.6c-.5-.2-2.4-.5-3.3 1zm7.9-1.3c-1.1 0-1.8.5-2.2 1l-.2-.8h-3.5V20h4v-7.8c.5-.6 1.2-.8 2-.8.4 0 .8 0 1.2.1V8.6c-.4-.1-1.1-.2-1.3-.3zm7.5-2.5c-3.6 0-5.5 2.7-5.5 5.7 0 3.8 2.4 5.5 5.9 5.5 1.7 0 3-.4 4-1l-.9-2.7c-.8.3-1.7.5-2.8.5-1.1 0-2.1-.4-2.2-1.7h5.8c0-.2 0-.8 0-1.1.1-3.1-1.4-5.2-4.3-5.2zm-1.5 4.5c0-1.2.7-1.8 1.4-1.8.7 0 1.4.6 1.4 1.8h-2.8z" fill="#fff"/>
-        </svg>
+        {isConnected && (
+          <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
+            Account <code>{settings.stripeAccountId}</code> is linked. Payments go directly to your Stripe account.
+          </small>
+        )}
+        {!isConnected && (
+          <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
+            Connect your Stripe account to collect deposits and accept card payments. You'll be redirected to Stripe to authorize securely.
+          </small>
+        )}
       </div>
 
-      <div className="settings-field">
-        <label className="toggle-label">
-          <span>Enable Stripe payments</span>
-          <input type="checkbox" checked={stripeEnabled} onChange={e => onSave({ stripeEnabled: e.target.checked })} /><span className="toggle-track" />
-        </label>
-      </div>
-
-      {stripeEnabled && (
+      {isConnected && (
         <>
-          <div className="settings-field">
-            <label>Publishable key</label>
-            <input
-              type="text"
-              value={settings.stripePublishableKey ?? ''}
-              onChange={e => onSave({ stripePublishableKey: e.target.value })}
-              placeholder="pk_live_..."
-              spellCheck={false}
-            />
-            <small className="settings-hint">Find this in your <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noreferrer">Stripe Dashboard</a> under API keys.</small>
-          </div>
-          <div className="settings-field">
-            <label>Secret key</label>
-            <div className="secret-key-row">
-              <input
-                type={showSecret ? 'text' : 'password'}
-                value={settings.stripeSecretKey ?? ''}
-                onChange={e => onSave({ stripeSecretKey: e.target.value })}
-                placeholder="sk_live_..."
-                spellCheck={false}
-              />
-              <button className="btn-show-secret" onClick={() => setShowSecret(!showSecret)}>{showSecret ? 'Hide' : 'Show'}</button>
-            </div>
-            <small className="settings-hint">Never share this key. It is stored securely and only used server-side.</small>
-          </div>
-          <div className="settings-field">
-            <label>Webhook secret (optional)</label>
-            <input
-              type="text"
-              value={settings.stripeWebhookSecret ?? ''}
-              onChange={e => onSave({ stripeWebhookSecret: e.target.value })}
-              placeholder="whsec_..."
-              spellCheck={false}
-            />
-            <small className="settings-hint">
-              For deposit verification. Set up a webhook endpoint at <code>/api/stripe-work-item-webhook</code> in your Stripe Dashboard.
-            </small>
-          </div>
-
           <h3 style={{ marginTop: 32 }}>Deposit Settings</h3>
           <div className="settings-field">
             <label className="toggle-label">

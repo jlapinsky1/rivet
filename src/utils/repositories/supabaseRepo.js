@@ -277,6 +277,14 @@ const supabaseRepo = {
     });
   },
 
+  async stripeConnectStart() {
+    return adminFetch('/api/stripe-connect-start');
+  },
+
+  async stripeConnectDisconnect() {
+    return adminFetch('/api/stripe-connect-disconnect', { method: 'POST' });
+  },
+
   async completeBooking(id, actuals) {
     return adminFetch('/api/complete-job', {
       method: 'POST',
