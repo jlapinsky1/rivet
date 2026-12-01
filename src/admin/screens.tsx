@@ -953,46 +953,55 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
       </div>
 
       {isConnected && (
-        <>
-          <h3 style={{ marginTop: 32 }}>Deposit Settings</h3>
-          <div className="settings-field">
-            <label className="toggle-label">
-              <span>Require deposit before accepting quotes</span>
-              <input type="checkbox" checked={settings.requireDeposit ?? false} onChange={e => onSave({ requireDeposit: e.target.checked })} /><span className="toggle-track" />
+        <div className="pay-settings">
+          <div className="pay-row">
+            <div className="pay-row-copy">
+              <span className="pay-row-title">Require a deposit</span>
+              <span className="pay-row-hint">Customers pay this before the estimate is accepted. The rest is due after the work.</span>
+            </div>
+            <label className="toggle-label pay-toggle">
+              <input type="checkbox" checked={settings.requireDeposit ?? false} onChange={e => onSave({ requireDeposit: e.target.checked })} />
+              <span className="toggle-track" />
             </label>
-            <small className="settings-hint">When enabled, customers must pay a deposit to accept their estimate.</small>
           </div>
 
           {(settings.requireDeposit ?? false) && (
-            <div className="settings-field">
-              <label>Deposit percentage</label>
-              <div className="price-input">
+            <div className="pay-row">
+              <div className="pay-row-copy">
+                <span className="pay-row-title">Deposit</span>
+                <span className="pay-row-hint">Percent of the quote due up front.</span>
+              </div>
+              <label className="pay-percent">
                 <input type="number" min={10} max={100} step={5} value={settings.depositPercent ?? 50} onChange={e => onSave({ depositPercent: Number(e.target.value) })} />
                 <span>%</span>
-              </div>
-              <small className="settings-hint">Percentage of the quoted price due upfront. Remaining balance is due after service.</small>
+              </label>
             </div>
           )}
 
-          <h3 style={{ marginTop: 32 }}>Credit Card Fee Markup</h3>
-          <p className="settings-description">Pass Stripe processing fees through to your customers so your margin stays clean.</p>
-          <div className="settings-field">
-            <label className="toggle-label">
-              <span>Add CC fee markup to quotes</span>
-              <input type="checkbox" checked={settings.ccFeeMarkupEnabled ?? false} onChange={e => onSave({ ccFeeMarkupEnabled: e.target.checked })} /><span className="toggle-track" />
+          <div className="pay-row">
+            <div className="pay-row-copy">
+              <span className="pay-row-title">Add card fee to quotes</span>
+              <span className="pay-row-hint">Adds a markup so the card fee does not come out of your price.</span>
+            </div>
+            <label className="toggle-label pay-toggle">
+              <input type="checkbox" checked={settings.ccFeeMarkupEnabled ?? false} onChange={e => onSave({ ccFeeMarkupEnabled: e.target.checked })} />
+              <span className="toggle-track" />
             </label>
           </div>
+
           {(settings.ccFeeMarkupEnabled ?? false) && (
-            <div className="settings-field">
-              <label>Markup percentage</label>
-              <div className="price-input">
+            <div className="pay-row">
+              <div className="pay-row-copy">
+                <span className="pay-row-title">Card fee markup</span>
+                <span className="pay-row-hint">3% covers a typical 2.9% + 30¢ card fee.</span>
+              </div>
+              <label className="pay-percent">
                 <input type="number" min={0} max={10} step={0.1} value={settings.ccFeeMarkupPercent ?? 3} onChange={e => onSave({ ccFeeMarkupPercent: Number(e.target.value) })} />
                 <span>%</span>
-              </div>
-              <small className="settings-hint">Stripe charges ~2.9% + 30c. Setting this to 3% covers the fee. The markup is added to the customer-facing price automatically when you send a quote.</small>
+              </label>
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );
