@@ -745,6 +745,48 @@ img { display: block; max-width: 100%; }
 .complete-modal-actions .btn-primary-cta { flex: 1; }
 .closeout-error { margin: 0; color: var(--pass-dark); font-size: 13px; font-weight: 650; }
 
+.schedule-modal { width: min(640px, 100%); gap: 18px; max-height: min(860px, calc(100vh - 48px)); overflow: auto; }
+.schedule-customer { margin: 6px 0 0; color: var(--text-muted); font: 600 15px 'Inter', sans-serif; }
+.schedule-cal-head { display: flex; align-items: center; justify-content: space-between; }
+.schedule-cal-head strong { font: 750 18px 'Manrope', sans-serif; letter-spacing: -.02em; }
+.schedule-cal-nav { display: flex; gap: 8px; }
+.schedule-cal-nav button {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border: 1px solid var(--border-medium); border-radius: 10px; background: #fff; color: var(--text-primary);
+}
+.schedule-cal-nav button:hover { background: var(--brand-light); border-color: var(--brand); }
+.schedule-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.schedule-dow {
+  text-align: center; padding: 4px 0 8px;
+  font-size: 11px; font-weight: 750; letter-spacing: .08em; color: var(--text-muted);
+}
+.schedule-day {
+  aspect-ratio: 1; border: 0; border-radius: 12px; background: transparent;
+  font: 700 15px 'Manrope', sans-serif; color: var(--text-primary);
+}
+.schedule-day.out { color: var(--text-faint); }
+.schedule-day.today { box-shadow: inset 0 0 0 1.5px var(--brand); }
+.schedule-day.selected { background: var(--brand); color: #fff; box-shadow: none; }
+.schedule-day:hover:not(.selected) { background: var(--brand-light); }
+.schedule-time-label { margin: 0 0 10px; font-size: 13px; font-weight: 750; color: var(--text-secondary); }
+.schedule-times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.schedule-time {
+  border: 1px solid var(--border-medium); background: var(--bg-page); color: var(--text-primary);
+  border-radius: 12px; padding: 12px 8px; font: 700 14px 'Manrope', sans-serif;
+}
+.schedule-time.selected { background: var(--brand); border-color: var(--brand); color: #fff; }
+.schedule-time:hover:not(.selected) { border-color: var(--brand); background: var(--brand-tint); }
+.schedule-custom-time {
+  margin-top: 10px; width: 180px; box-sizing: border-box;
+  font: 650 15px 'Manrope', sans-serif; color: var(--text-primary);
+  background: var(--bg-page); border: 1px solid var(--border-medium); border-radius: 12px; padding: 12px 14px;
+}
+.schedule-summary {
+  margin: 0; padding: 14px 16px; border-radius: 12px;
+  background: var(--brand-tint); color: var(--text-primary);
+  font: 700 15px 'Manrope', sans-serif;
+}
+
 /* ===== PLACEHOLDER ===== */
 .placeholder-page {
   min-height: calc(100vh - 76px); display: grid;

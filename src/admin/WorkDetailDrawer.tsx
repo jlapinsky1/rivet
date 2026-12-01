@@ -9,7 +9,7 @@ import { useWorkItemsContext } from './WorkItemsContext';
 import { useGoalData } from './useGoalData';
 import { useSettings } from './useSettings';
 import { recCopy, recIcon, reasonGlyph, sourceLabel, StatusBadge, BillingBadge } from './components';
-import { ArrowRight, ChevronDown, Clock3, ExternalLink, Loader2, MapPin, Phone, Mail, FileText, Building2, User, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, ExternalLink, Loader2, MapPin, Phone, Mail, FileText, Building2, User, X } from 'lucide-react';
 import { useMaterialPricer } from '../hooks/useMaterialPricer';
 import { getRepo } from '../utils/repository';
 import { buildEstimate } from '../utils/estimateBuilder';
@@ -27,6 +27,65 @@ const PRICE_REASON_LABELS: { code: ReasonCode; label: string }[] = [
   { code: 'SITE_CONDITION_DIFFERENT', label: 'Site condition different' },
   { code: 'OTHER', label: 'Other' },
 ];
+
+const SCHEDULE_TIMES = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+
+function pad(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+function toDateKey(date: Date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function startOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function formatClock(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${pad(m)} ${suffix}`;
+}
+
+function parsePreferred(raw?: string) {
+  if (!raw) return null;
+  if (raw.includes('T')) {
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return null;
+    return {
+      date: toDateKey(date),
+      time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+      month: startOfMonth(date),
+    };
+  }
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return { date: `${match[1]}-${match[2]}-${match[3]}`, time: '', month: startOfMonth(date) };
+}
+
+function calendarCells(month: Date) {
+  const first = startOfMonth(month);
+  const lead = first.getDay();
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells: { date: Date; inMonth: boolean }[] = [];
+  for (let i = 0; i < lead; i++) {
+    const date = new Date(first);
+    date.setDate(date.getDate() - (lead - i));
+    cells.push({ date, inMonth: false });
+  }
+  for (let day = 1; day <= days; day++) {
+    cells.push({ date: new Date(month.getFullYear(), month.getMonth(), day), inMonth: true });
+  }
+  while (cells.length % 7 !== 0) {
+    const date = new Date(cells[cells.length - 1].date);
+    date.setDate(date.getDate() + 1);
+    cells.push({ date, inMonth: false });
+  }
+  return cells;
+}
 
 type DrawerProps = {
   item: WorkItem;
@@ -56,6 +115,8 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(new Date()));
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -267,26 +328,45 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     }
   }
 
+  function openSchedule() {
+    const parsed = parsePreferred(item.preferredDate);
+    setScheduleError(null);
+    if (parsed) {
+      setScheduleDate(parsed.date);
+      setScheduleTime(parsed.time);
+      setCalendarMonth(parsed.month);
+      setCustomTimeOpen(Boolean(parsed.time) && !SCHEDULE_TIMES.includes(parsed.time));
+    } else {
+      setCalendarMonth(startOfMonth(new Date()));
+      setCustomTimeOpen(false);
+    }
+    setShowScheduleForm(true);
+  }
+
   async function executeSchedule() {
     if (!scheduleDate || !scheduleTime) {
-      setScheduleError('Choose both a date and time.');
+      setScheduleError('Choose a day and a time.');
       return;
     }
     setScheduleLoading(true);
     setScheduleError(null);
     try {
-      const iso = new Date(`${scheduleDate}T${scheduleTime}:00`).toISOString();
+      const when = new Date(`${scheduleDate}T${scheduleTime}:00`);
+      if (Number.isNaN(when.getTime())) throw new Error('Choose a valid time.');
       const { error } = await supabase
         .from('work_items')
         .update({
           op_status: 'scheduled',
-          preferred_date: iso,
+          preferred_date: when.toISOString(),
         })
         .eq('id', item.id)
         .eq('business_id', businessId);
       if (error) throw error;
+      const label = when.toLocaleString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      });
       setShowScheduleForm(false);
-      setActionSuccess(`Scheduled for ${scheduleDate} at ${scheduleTime}.`);
+      setActionSuccess(`Scheduled for ${label}.`);
       onActionComplete?.();
     } catch (err: any) {
       setScheduleError(err?.message || 'Failed to schedule job');
@@ -843,31 +923,6 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </div>
           )}
 
-          {canOperateJob && showScheduleForm && (
-            <div className="detail-section">
-              <div className="section-heading"><h3>{item.opStatus === 'scheduled' ? 'Reschedule job' : 'Schedule job'}</h3></div>
-              <div className="closeout-form">
-                <label>
-                  Date
-                  <input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)} />
-                </label>
-                <label>
-                  Time
-                  <input type="time" value={scheduleTime} onChange={e => setScheduleTime(e.target.value)} />
-                </label>
-                {scheduleError && <p className="closeout-error">{scheduleError}</p>}
-                <div className="drawer-actions" style={{ padding: 0, borderTop: 0, position: 'static', background: 'transparent' }}>
-                  <button className="btn-secondary" onClick={() => setShowScheduleForm(false)} disabled={scheduleLoading}>
-                    Cancel
-                  </button>
-                  <button className="btn-primary-cta take" onClick={executeSchedule} disabled={scheduleLoading}>
-                    {scheduleLoading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Save Schedule <ArrowRight size={17} /></>}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
         </div>
 
         {/* Action feedback */}
@@ -908,7 +963,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           <div className="drawer-actions triple">
             <button
               className="btn-secondary"
-              onClick={() => setShowScheduleForm(true)}
+              onClick={openSchedule}
               disabled={scheduleLoading}
             >
               {item.opStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
@@ -980,6 +1035,31 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         )}
       </aside>
+      {showScheduleForm && (
+        <ScheduleModal
+          title={item.opStatus === 'scheduled' ? 'Reschedule job' : 'Schedule job'}
+          customer={item.customerName}
+          month={calendarMonth}
+          selectedDate={scheduleDate}
+          selectedTime={scheduleTime}
+          customTimeOpen={customTimeOpen}
+          error={scheduleError}
+          loading={scheduleLoading}
+          onClose={() => !scheduleLoading && setShowScheduleForm(false)}
+          onMonth={setCalendarMonth}
+          onDate={(key, month) => {
+            setScheduleDate(key);
+            setCalendarMonth(month);
+          }}
+          onTime={(time) => {
+            setScheduleTime(time);
+            setCustomTimeOpen(false);
+          }}
+          onCustomOpen={() => setCustomTimeOpen(true)}
+          onCustomTime={setScheduleTime}
+          onSave={executeSchedule}
+        />
+      )}
       {showCloseOut && (
         <div className="complete-modal-backdrop" onMouseDown={() => !closeOutLoading && setShowCloseOut(false)}>
           <div className="complete-modal" onMouseDown={e => e.stopPropagation()} role="dialog" aria-labelledby="complete-job-title">
@@ -1044,6 +1124,127 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ScheduleModal({
+  title, customer, month, selectedDate, selectedTime, customTimeOpen, error, loading,
+  onClose, onMonth, onDate, onTime, onCustomOpen, onCustomTime, onSave,
+}: {
+  title: string;
+  customer: string;
+  month: Date;
+  selectedDate: string;
+  selectedTime: string;
+  customTimeOpen: boolean;
+  error: string | null;
+  loading: boolean;
+  onClose: () => void;
+  onMonth: (month: Date) => void;
+  onDate: (key: string, month: Date) => void;
+  onTime: (time: string) => void;
+  onCustomOpen: () => void;
+  onCustomTime: (time: string) => void;
+  onSave: () => void;
+}) {
+  const todayKey = toDateKey(new Date());
+  const selected = selectedDate
+    ? new Date(`${selectedDate}T${selectedTime || '00:00'}:00`)
+    : null;
+  const summary = selected && !Number.isNaN(selected.getTime()) && selectedTime
+    ? selected.toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : selected && !Number.isNaN(selected.getTime())
+      ? selected.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+      : 'Pick a day and a time';
+
+  return (
+    <div className="complete-modal-backdrop" onMouseDown={onClose}>
+      <div className="complete-modal schedule-modal" onMouseDown={e => e.stopPropagation()} role="dialog" aria-labelledby="schedule-job-title">
+        <div className="complete-modal-header">
+          <div>
+            <h2 id="schedule-job-title">{title}</h2>
+            <p className="schedule-customer">{customer}</p>
+          </div>
+          <button className="drawer-close" type="button" onClick={onClose} aria-label="Close" disabled={loading}>
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="schedule-cal-head">
+          <strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
+          <div className="schedule-cal-nav">
+            <button type="button" aria-label="Previous month" onClick={() => onMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+              <ChevronLeft size={18} />
+            </button>
+            <button type="button" aria-label="Next month" onClick={() => onMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="schedule-calendar" role="grid">
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((label, i) => (
+            <span key={`${label}-${i}`} className="schedule-dow">{label}</span>
+          ))}
+          {calendarCells(month).map(({ date, inMonth }) => {
+            const key = toDateKey(date);
+            const selectedDay = key === selectedDate;
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`schedule-day${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${selectedDay ? ' selected' : ''}`}
+                aria-pressed={selectedDay}
+                onClick={() => onDate(key, startOfMonth(date))}
+              >
+                {date.getDate()}
+              </button>
+            );
+          })}
+        </div>
+
+        <div>
+          <p className="schedule-time-label">Arrival time</p>
+          <div className="schedule-times">
+            {SCHEDULE_TIMES.map(time => (
+              <button
+                key={time}
+                type="button"
+                className={`schedule-time${selectedTime === time && !customTimeOpen ? ' selected' : ''}`}
+                aria-pressed={selectedTime === time && !customTimeOpen}
+                onClick={() => onTime(time)}
+              >
+                {formatClock(time)}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`schedule-time${customTimeOpen ? ' selected' : ''}`}
+              onClick={onCustomOpen}
+            >
+              Other
+            </button>
+          </div>
+          {customTimeOpen && (
+            <input
+              className="schedule-custom-time"
+              type="time"
+              value={selectedTime}
+              onChange={e => onCustomTime(e.target.value)}
+            />
+          )}
+        </div>
+
+        <p className="schedule-summary">{summary}</p>
+        {error && <p className="closeout-error">{error}</p>}
+        <div className="complete-modal-actions">
+          <button className="btn-secondary" type="button" onClick={onClose} disabled={loading}>Cancel</button>
+          <button className="btn-primary-cta take" type="button" onClick={onSave} disabled={loading || !selectedDate || !selectedTime}>
+            {loading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Schedule job <ArrowRight size={17} /></>}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
