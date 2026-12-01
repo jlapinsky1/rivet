@@ -69,6 +69,14 @@ export default async function handler(req) {
         .eq('id', item.id)
         .eq('business_id', item.business_id);
 
+      await sendQuoteAcceptedNotification(supabase, {
+        businessId: item.business_id,
+        workItemId: item.id,
+        title: item.title,
+        customerName: item.customer_name,
+        approvedPrice: quotePrice,
+      });
+
       return jsonResponse({ success: true, mode: 'accepted' });
     }
 
@@ -113,6 +121,13 @@ export default async function handler(req) {
         // If already succeeded, mark as paid
         if (existing.status === 'succeeded') {
           await markDepositPaid(supabase, item, depositCents);
+          await sendQuoteAcceptedNotification(supabase, {
+            businessId: item.business_id,
+            workItemId: item.id,
+            title: item.title,
+            customerName: item.customer_name,
+            approvedPrice: quotePrice,
+          });
           return jsonResponse({ success: true, mode: 'accepted', depositAlreadyPaid: true });
         }
       } catch {
@@ -169,6 +184,59 @@ async function markDepositPaid(supabase, item, depositCents) {
     })
     .eq('id', item.id)
     .eq('business_id', item.business_id);
+}
+
+async function sendQuoteAcceptedNotification(supabase, { businessId, workItemId, title, customerName, approvedPrice }) {
+  try {
+    const resendKey = process.env.RESEND_API_KEY;
+    if (!resendKey) return;
+
+    const { data: biz } = await supabase
+      .from('businesses')
+      .select('name, settings, owner_user_id')
+      .eq('id', businessId)
+      .single();
+
+    const businessName = biz?.name || 'Your business';
+    const qfc = biz?.settings?.quoteFormConfig;
+    let notifyEmail = qfc?.notifications?.notifyEmail || '';
+
+    if (!notifyEmail && biz?.owner_user_id) {
+      const { data: ownerData } = await supabase.auth.admin.getUserById(biz.owner_user_id);
+      notifyEmail = ownerData?.user?.email || '';
+    }
+    if (!notifyEmail) return;
+
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
+    const price = `$${Number(approvedPrice || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    const adminUrl = `${process.env.URL || process.env.SITE_URL || 'https://myrivet.io'}/admin`;
+
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `${businessName} <${fromEmail}>`,
+        to: [notifyEmail],
+        subject: `Quote accepted: ${title}`,
+        html: `
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827;">
+            <h2 style="margin:0 0 12px;font-size:20px;">Quote accepted</h2>
+            <p style="margin:0 0 8px;color:#374151;"><strong>${customerName || 'A customer'}</strong> accepted the quote for <strong>${title}</strong>.</p>
+            <p style="margin:0 0 16px;color:#374151;">Approved amount: <strong>${price}</strong></p>
+            <p style="margin:0;">
+              <a href="${adminUrl}" style="display:inline-block;background:#2e7d5a;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;">Open Rivet Admin</a>
+            </p>
+            <p style="margin:14px 0 0;color:#6b7280;font-size:12px;">Work item #${workItemId}</p>
+          </div>
+        `,
+      }),
+    });
+  } catch (e) {
+    console.error('quote accepted notification failed:', e?.message || e);
+  }
 }
 
 export const config = { path: '/api/accept-work-item-quote' };

@@ -6,7 +6,7 @@ import { useWorkItemsContext } from './WorkItemsContext';
 import { useSettings } from './useSettings';
 import { useAuth } from '../lib/AuthProvider';
 import { useGoalData } from './useGoalData';
-import { MetricCard, WorkRecommendationCard, WorkRow, RecPill, StatusBadge, sourceLabel } from './components';
+import { MetricCard, WorkRecommendationCard, WorkRow, RecPill, StatusBadge, sourceLabel, shouldShowRecommendationPill } from './components';
 import { DecisionLab, isDecisionLabEnabled } from './DecisionLab';
 import {
   ArrowRight, Building2, ChevronDown, ChevronRight,
@@ -163,7 +163,11 @@ export function WorkScreen({ onOpenItem }: { onOpenItem: (item: WorkItem) => voi
                 <span>${item.profit.toLocaleString()} after costs</span>
                 <small>{item.hours}</small>
               </div>
-              <div className="work-list-rec"><RecPill rec={item.recommendation} compact sendPrice={item.suggestedPrice ?? item.price} lookFirst={item.lookFirst} /></div>
+              <div className="work-list-rec">
+                {shouldShowRecommendationPill(item) && (
+                  <RecPill rec={item.recommendation} compact sendPrice={item.suggestedPrice ?? item.price} lookFirst={item.lookFirst} />
+                )}
+              </div>
               <StatusBadge status={item.opStatus} />
               <ChevronRight className="lead-chevron" size={18} />
             </button>

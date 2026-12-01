@@ -76,6 +76,10 @@ export function SourceTag({ source }: { source: WorkSource }) {
   return <span className={`source-tag ${source === 'commercial_work_order' ? 'commercial' : 'residential'}`}>{sourceLabel(source)}</span>;
 }
 
+export function shouldShowRecommendationPill(item: WorkItem) {
+  return item.opStatus === 'needs_review' || item.opStatus === 'quoted';
+}
+
 export function MetricCard({ value, label, detail, icon: Icon, accent, progress }: { value: string; label: string; detail: string; icon: typeof Zap; accent?: boolean; progress?: number }) {
   return (
     <div className={`metric-card ${accent ? 'accent' : ''}`}>
@@ -178,7 +182,9 @@ export function WorkRow({ item, onClick }: { item: WorkItem; onClick: () => void
         <strong>${item.profit.toLocaleString()} after costs</strong>
         <small>{item.hours}</small>
       </div>
-      <RecPill rec={item.recommendation} compact sendPrice={item.suggestedPrice ?? item.price} lookFirst={item.lookFirst} />
+      {shouldShowRecommendationPill(item) && (
+        <RecPill rec={item.recommendation} compact sendPrice={item.suggestedPrice ?? item.price} lookFirst={item.lookFirst} />
+      )}
       <ArrowRight className="lead-chevron" size={18} />
     </button>
   );
