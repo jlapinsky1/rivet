@@ -40,7 +40,13 @@ export default defineConfig({
         // The file lives in public/ and is fetched when the worker installs.
         importScripts: ['sw-reload.js'],
         // Don't let the service worker intercept auth-sensitive or API routes
-        navigateFallbackDenylist: [/^\/login/, /^\/api\//],
+        navigateFallbackDenylist: [/^\/login/, /^\/api\//, /^\/quote/],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) => request.mode === 'navigate' && url.pathname.startsWith('/quote'),
+            handler: 'NetworkOnly',
+          },
+        ],
         // No runtimeCaching for API calls - SW strips auth headers on re-fetch
         // Never cache Supabase auth requests
         navigateFallback: null,

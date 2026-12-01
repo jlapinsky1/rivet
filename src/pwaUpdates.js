@@ -2,8 +2,18 @@ import { registerSW } from 'virtual:pwa-register'
 
 const RELOAD_AT = 'rivet-pwa-reloaded-at'
 
+function isCustomerPage() {
+  const path = window.location.pathname
+  return path.startsWith('/quote')
+    || path.startsWith('/invoice')
+    || path.startsWith('/commercial/quote')
+}
+
 export function registerAppUpdates() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+  // Customer links must not wait on the admin app's service worker.
+  // A deploy reloads every controlled page, which left the estimate blank for minutes.
+  if (isCustomerPage()) return
 
   let hadController = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => {

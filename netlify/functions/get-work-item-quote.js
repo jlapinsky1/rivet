@@ -25,7 +25,8 @@ export default async function handler(req) {
         id, title, description, customer_name, address, location,
         price, quoted_price, op_status, preferred_date,
         quote_expires_at, quoted_at, business_id,
-        deposit_confirmed_at, customer_accepted_at
+        deposit_confirmed_at, customer_accepted_at,
+        stripe_payment_intent_id, deposit_amount
       `)
       .eq('quote_token_hash', tokenHash)
       .single();
@@ -45,6 +46,35 @@ export default async function handler(req) {
 
     const s = biz?.settings || {};
     const stripeEnabled = !!(s.stripeEnabled && s.stripeAccountId);
+
+    if (item.stripe_payment_intent_id && !item.deposit_confirmed_at && s.stripeAccountId) {
+      try {
+        const { secretKey } = getStripeMode();
+        const Stripe = (await import('stripe')).default;
+        const stripe = new Stripe(secretKey);
+        const pi = await stripe.paymentIntents.retrieve(item.stripe_payment_intent_id, {
+          stripeAccount: s.stripeAccountId,
+        });
+        if (pi.status === 'succeeded') {
+          const now = new Date().toISOString();
+          await supabase
+            .from('work_items')
+            .update({
+              op_status: 'approved',
+              customer_accepted_at: item.customer_accepted_at || now,
+              deposit_confirmed_at: now,
+              deposit_amount: pi.amount ? pi.amount / 100 : item.deposit_amount,
+            })
+            .eq('id', item.id)
+            .eq('business_id', item.business_id);
+          item.op_status = 'approved';
+          item.customer_accepted_at = item.customer_accepted_at || now;
+          item.deposit_confirmed_at = now;
+        }
+      } catch (e) {
+        console.error('deposit reconcile failed:', e.message);
+      }
+    }
     const requireDeposit = !!(stripeEnabled && s.requireDeposit);
     const depositPercent = s.depositPercent ?? 50;
 

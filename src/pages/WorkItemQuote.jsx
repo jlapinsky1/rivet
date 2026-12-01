@@ -111,8 +111,24 @@ export default function WorkItemQuote() {
     }
   }
 
-  function handlePaymentSuccess() {
-    setState('accepted');
+  async function handlePaymentSuccess() {
+    try {
+      const res = await fetch('/api/accept-work-item-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok || result.mode === 'deposit') {
+        setError(result.error || 'The card was charged, but the job did not update. Open this page again.');
+        setState('view');
+        return;
+      }
+      setState('accepted');
+    } catch {
+      setError('The card was charged, but the job did not update. Open this page again.');
+      setState('view');
+    }
   }
 
   const { workItem, quote, business, deposit } = data || {};
