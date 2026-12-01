@@ -49,6 +49,46 @@ function formatClock(hhmm: string) {
   return `${h % 12 || 12}:${pad(m)} ${suffix}`;
 }
 
+function money(amount: number) {
+  return `$${amount.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+}
+
+function stageCallout(item: WorkItem, balanceDue: number | null): { tone: 'take' | 'take_at_price' | 'review' | 'pass'; label: string; sentence: string } | null {
+  const when = parsePreferred(item.preferredDate);
+  const whenLabel = when
+    ? new Date(`${when.date}T${when.time || '00:00'}:00`).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: when.time ? 'numeric' : undefined, minute: when.time ? '2-digit' : undefined })
+    : null;
+
+  switch (item.opStatus) {
+    case 'quoted':
+      return { tone: 'review', label: 'Waiting on the customer', sentence: 'The estimate is out. Nothing to do until they accept it.' };
+    case 'approved':
+      if (item.depositConfirmedAt && balanceDue != null && balanceDue > 0) {
+        return { tone: 'take', label: 'Deposit paid', sentence: `${money(item.depositAmount || 0)} is in. ${money(balanceDue)} is due after the work. Schedule it.` };
+      }
+      return { tone: 'take', label: 'Ready to schedule', sentence: 'They accepted. Put it on the calendar.' };
+    case 'scheduled':
+      return { tone: 'take', label: 'Scheduled', sentence: whenLabel ? `On the calendar for ${whenLabel}.` : 'On the calendar. Do the work, then send the invoice.' };
+    case 'in_progress':
+      return { tone: 'take', label: 'On the job', sentence: balanceDue != null && balanceDue > 0 ? `Finish the work, then send the remaining ${money(balanceDue)}.` : 'Finish the work, then send the invoice.' };
+    case 'completed':
+      if (item.billingStatus === 'paid') {
+        return { tone: 'take', label: 'Paid', sentence: 'This job is done and paid. Nothing left to collect.' };
+      }
+      if (item.billingStatus === 'payment_pending') {
+        return { tone: 'review', label: 'Invoice sent', sentence: 'Waiting on the customer to pay the link you sent.' };
+      }
+      if (balanceDue != null && balanceDue > 0) {
+        return { tone: 'take_at_price', label: 'Balance due', sentence: `The work is done. Send the remaining ${money(balanceDue)}.` };
+      }
+      return { tone: 'take_at_price', label: 'Ready to invoice', sentence: 'The work is done. Send the invoice.' };
+    case 'declined':
+      return { tone: 'pass', label: 'Declined', sentence: 'This job is closed.' };
+    default:
+      return null;
+  }
+}
+
 function parsePreferred(raw?: string) {
   if (!raw) return null;
   if (raw.includes('T')) {
@@ -104,6 +144,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [quoteResult, setQuoteResult] = useState<null | { price: number; emailSent: boolean; commercial: boolean }>(null);
+  const [paymentResult, setPaymentResult] = useState<null | { amount: number | null; emailSent: boolean }>(null);
 
   // Close-out form — shown for in_progress / approved / scheduled jobs
   const [showCloseOut, setShowCloseOut] = useState(false);
@@ -137,9 +178,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [showBom, setShowBom] = useState(false);
   const { priceMaterials, loading: bomLoading } = useMaterialPricer(businessId);
 
-  // Auto-generate scope analysis when drawer opens for a review job with no stored analysis
+  // Auto-generate scope analysis when a job still needs a quote and has no stored analysis
   useEffect(() => {
-    if (item.recommendation === 'review') {
+    if (item.opStatus === 'needs_review' && item.recommendation === 'review') {
       const needsInitialAnalysis = !item.scopeAnalysis;
       const needsRecheckFromFollowup = !!item.contractorNotes && !item.scopeAnalysis?.readyToQuote;
       if (needsInitialAnalysis || needsRecheckFromFollowup) {
@@ -314,12 +355,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid payment amount');
       const result = await repo.requestWorkItemPayment(item.id, amount);
       const sentAmount = Number.isFinite(result?.amountCents) ? result.amountCents / 100 : null;
-      const amountLabel = sentAmount != null ? `$${sentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
-      setActionSuccess(
-        result?.emailSent
-          ? `Payment link sent${amountLabel ? ` for ${amountLabel}` : ''}.`
-          : `Payment link created${amountLabel ? ` for ${amountLabel}` : ''}. Copy and send it manually if email delivery is disabled.`
-      );
+      setPaymentResult({ amount: sentAmount, emailSent: result?.emailSent !== false });
       if (result?.checkoutUrl) {
         await navigator.clipboard.writeText(result.checkoutUrl).catch(() => {});
       }
@@ -410,6 +446,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     : item.recommendation;
   const copy = recCopy(effectiveRec, item.rate, item.suggestedPrice, item.price, item.lookFirst, item.walkAwayPrice);
   const jobSummary = (contractorNotes || item.contractorNotes || item.customerNotes || item.description || '').trim();
+  const stage = stageCallout(item, balanceDue);
   const sentenceIsRedundant = !item.walkAwayPrice && (effectiveRec === 'take' || effectiveRec === 'take_at_price');
 
   // Mirrors getSendBlockForState from estimateState.js.
@@ -535,9 +572,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const pendingRecPrompt = actionPrompt ? recReasonPrompt(effectiveRec, actionPrompt.intent) : null;
 
   return (
-    <div className="drawer-backdrop" onMouseDown={() => { if (!quoteResult) onClose(); }}>
+    <div className="drawer-backdrop" onMouseDown={() => { if (!quoteResult && !paymentResult) onClose(); }}>
       <aside className="job-drawer" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="drawer-close" onClick={() => { if (!quoteResult) onClose(); }} aria-label="Close details"><X size={20} /></button>
+        <button className="drawer-close" onClick={() => { if (!quoteResult && !paymentResult) onClose(); }} aria-label="Close details"><X size={20} /></button>
         <div className="drawer-photo">
           {item.photos[0] ? (
             <img src={item.photos[0]} alt={item.title} />
@@ -584,14 +621,24 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </div>
           )}
 
-          <div className={`drawer-rec ${effectiveRec}`}>
-            <div className="rec-badge-large">
-              <span className="rec-icon-large">{recIcon(effectiveRec)}</span>
-              <span className="rec-label-large">{copy.label.toUpperCase()}</span>
+          {canTakeDecisionActions ? (
+            <div className={`drawer-rec ${effectiveRec}`}>
+              <div className="rec-badge-large">
+                <span className="rec-icon-large">{recIcon(effectiveRec)}</span>
+                <span className="rec-label-large">{copy.label.toUpperCase()}</span>
+              </div>
+              {!sentenceIsRedundant && <p>{copy.sentence}</p>}
+              {jobSummary && <p>{jobSummary}</p>}
             </div>
-            {!sentenceIsRedundant && <p>{copy.sentence}</p>}
-            {jobSummary && <p>{jobSummary}</p>}
-          </div>
+          ) : stage ? (
+            <div className={`drawer-rec ${stage.tone}`}>
+              <div className="rec-badge-large">
+                <span className="rec-icon-large">{recIcon(stage.tone)}</span>
+                <span className="rec-label-large">{stage.label.toUpperCase()}</span>
+              </div>
+              <p>{stage.sentence}</p>
+            </div>
+          ) : null}
 
           {/* Quotable job: evaluation card */}
           {canTakeDecisionActions && effectiveRec !== 'review' && (
@@ -912,6 +959,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 {item.preferredDate && <div className="context-item"><span className="context-label"><Clock3 size={14} /> Preferred date</span><strong>{item.preferredDate}</strong></div>}
               </div>
               {item.customerNotes && <div className="context-scope"><span className="context-label">Customer notes</span><p>{item.customerNotes}</p></div>}
+              {!canTakeDecisionActions && (contractorNotes || item.contractorNotes) && (
+                <div className="context-scope"><span className="context-label">Notes</span><p>{contractorNotes || item.contractorNotes}</p></div>
+              )}
             </div>
           )}
 
@@ -1061,6 +1111,35 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
               <p className="closeout-error">The estimate was saved, but the email did not send.</p>
             )}
             <button className="btn-primary-cta take" type="button" onClick={() => { setQuoteResult(null); onClose(); }}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      {paymentResult && (
+        <div className="complete-modal-backdrop" onMouseDown={e => e.stopPropagation()}>
+          <div className="complete-modal quote-sent-modal" role="dialog" aria-labelledby="payment-sent-title" onMouseDown={e => e.stopPropagation()}>
+            <div className="quote-sent-mark" aria-hidden="true"><Check size={28} /></div>
+            <h2 id="payment-sent-title">{paymentResult.emailSent ? 'Invoice sent' : 'Invoice link ready'}</h2>
+            {paymentResult.amount != null && (
+              <p className="quote-sent-amount">
+                ${paymentResult.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            )}
+            <p className="complete-modal-lead">
+              {paymentResult.emailSent ? (
+                <>
+                  {item.customerName || 'The customer'} gets the payment link
+                  {item.email ? <> at <strong>{item.email}</strong></> : null}.
+                </>
+              ) : (
+                'The link was created, but the email did not send. It is on your clipboard if you want to send it yourself.'
+              )}
+            </p>
+            {balanceDue != null && balanceDue > 0 && (
+              <p className="quote-sent-note">This is the remaining balance after the deposit.</p>
+            )}
+            <button className="btn-primary-cta take" type="button" onClick={() => { setPaymentResult(null); onClose(); }}>
               Done
             </button>
           </div>
