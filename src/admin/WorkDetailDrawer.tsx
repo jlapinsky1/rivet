@@ -15,6 +15,7 @@ import { getRepo } from '../utils/repository';
 import { buildEstimate } from '../utils/estimateBuilder';
 import { getSettings } from '../utils/storage';
 import { CUSTOMER_TERMS } from '../utils/quoteSnapshot';
+import { supabase } from '../lib/supabase';
 
 const PRICE_REASON_LABELS: { code: ReasonCode; label: string }[] = [
   { code: 'SYSTEM_TOO_LOW', label: 'System estimate too low' },
@@ -92,7 +93,12 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       if (!res.ok) throw new Error(`Agent ${res.status}`);
       const data = await res.json();
       setScopeAnalysis(data.scopeAnalysis);
-      if (typeof notes === 'string') setContractorNotes(notes);
+      if (typeof notes === 'string') {
+        setContractorNotes(notes);
+        await persistReviewInputs(notes, data.scopeAnalysis ?? null);
+      } else if (data.scopeAnalysis) {
+        await persistReviewInputs(contractorNotes, data.scopeAnalysis);
+      }
       // If the agent says scope is clear, re-run the estimator with enriched info
       if (data.scopeAnalysis?.readyToQuote) {
         void reEstimate();
@@ -102,6 +108,30 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     } finally {
       setScopeLoading(false);
     }
+  }
+
+  async function persistReviewInputs(notes: string, analysis: WorkItem['scopeAnalysis'] | null) {
+    const patch: Record<string, unknown> = {};
+    const trimmed = notes.trim();
+    if (trimmed && trimmed !== (item.contractorNotes ?? '')) {
+      patch.contractor_notes = trimmed;
+    }
+    if (analysis) {
+      patch.scope_analysis = analysis;
+    }
+    if (Object.keys(patch).length === 0) return;
+
+    const { error } = await supabase
+      .from('work_items')
+      .update(patch)
+      .eq('id', item.id)
+      .eq('business_id', businessId);
+
+    if (error) {
+      console.error('Failed to persist review notes/scope:', error);
+      return;
+    }
+    await refresh();
   }
 
   // Context for decision snapshot (captures "it was Thursday, 15h left, needed $1k")
@@ -236,7 +266,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     ? 'take' as const
     : item.recommendation;
   const copy = recCopy(effectiveRec, item.rate, item.suggestedPrice, item.price, item.lookFirst, item.walkAwayPrice);
-  const jobSummary = (item.contractorNotes || item.customerNotes || item.description || '').trim();
+  const jobSummary = (contractorNotes || item.contractorNotes || item.customerNotes || item.description || '').trim();
   const sentenceIsRedundant = !item.walkAwayPrice && (effectiveRec === 'take' || effectiveRec === 'take_at_price');
 
   // Mirrors getSendBlockForState from estimateState.js.
@@ -570,10 +600,10 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
               <div className="detail-section review-contact-prompt">
                 <div className="section-heading"><h3>Contact customer</h3></div>
                 <p className="review-contact-note">Don't send a number yet. You need more info before you can price this.</p>
-                {(item.customerNotes || item.scope) && (
+                {(contractorNotes || item.contractorNotes || item.customerNotes || item.scope) && (
                   <div className="review-customer-said">
-                    <span className="context-label">What they said</span>
-                    <p>{item.customerNotes || item.scope}</p>
+                    <span className="context-label">{contractorNotes || item.contractorNotes ? 'Latest update' : 'What they said'}</span>
+                    <p>{contractorNotes || item.contractorNotes || item.customerNotes || item.scope}</p>
                   </div>
                 )}
                 <div className="review-photo-note">
