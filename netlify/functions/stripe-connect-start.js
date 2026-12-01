@@ -14,8 +14,19 @@ export default async function handler(req) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
 
   try {
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return errorResponse('Unauthorized: missing Bearer token', 401);
+    }
+
     const member = await verifyBusinessMember(req);
-    if (!member) return errorResponse('Unauthorized', 401);
+    if (!member) {
+      const businessHeader = req.headers.get('x-business-id');
+      const hint = businessHeader
+        ? 'invalid token or no access to selected business'
+        : 'no business selected or user has no business membership';
+      return errorResponse(`Unauthorized: ${hint}`, 401);
+    }
 
     const { secretKey, mode } = getStripeMode();
     if (!secretKey) return errorResponse('Stripe not configured', 500);

@@ -867,7 +867,8 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
       const repo = (await import('../utils/repository')).getRepo();
       const { url } = await (await repo).stripeConnectStart();
       window.location.href = url;
-    } catch {
+    } catch (err: any) {
+      setFlash(err?.message || 'Unable to start Stripe onboarding. Please try again.');
       setConnecting(false);
     }
   }
@@ -879,7 +880,8 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
       const repo = (await import('../utils/repository')).getRepo();
       await (await repo).stripeConnectDisconnect();
       window.location.reload();
-    } catch {
+    } catch (err: any) {
+      setFlash(err?.message || 'Unable to disconnect Stripe. Please try again.');
       setDisconnecting(false);
     }
   }
