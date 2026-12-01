@@ -865,8 +865,17 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
     setConnecting(true);
     try {
       const repo = (await import('../utils/repository')).getRepo();
-      const { url } = await (await repo).stripeConnectStart();
-      window.location.href = url;
+      const result = await (await repo).stripeConnectStart();
+      if (result?.alreadyConnected) {
+        setFlash('Stripe is already connected.');
+        window.location.reload();
+        return;
+      }
+      if (result?.url) {
+        window.location.href = result.url;
+        return;
+      }
+      throw new Error('Stripe onboarding link was not returned.');
     } catch (err: any) {
       setFlash(err?.message || 'Unable to start Stripe onboarding. Please try again.');
       setConnecting(false);

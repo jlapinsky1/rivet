@@ -121,6 +121,21 @@ export default async function handler(req) {
       }
     }
 
+    // If account is already fully onboarded, don't send user through onboarding again.
+    if (accountId) {
+      const live = await getV1AccountIfAvailable(stripe, accountId);
+      if (live?.charges_enabled && live?.details_submitted) {
+        settings.stripeEnabled = true;
+        settings.stripeOnboardingComplete = true;
+        settings.stripeMode = mode;
+        await supabase
+          .from('businesses')
+          .update({ settings })
+          .eq('id', businessId);
+        return jsonResponse({ alreadyConnected: true, accountId });
+      }
+    }
+
     // Create a new connected account if one doesn't exist
     if (!accountId) {
       accountId = await createConnectedAccount({
@@ -148,7 +163,7 @@ export default async function handler(req) {
       businessId,
     });
 
-    return jsonResponse({ url: accountLink.url });
+    return jsonResponse({ url: accountLink.url, accountId });
   } catch (err) {
     console.error('stripe-connect-start error:', err);
     const details = {
@@ -292,6 +307,14 @@ async function verifyConnectedAccountExists({ stripe, secretKey, accountId }) {
     return true;
   } catch {
     return false;
+  }
+}
+
+async function getV1AccountIfAvailable(stripe, accountId) {
+  try {
+    return await stripe.accounts.retrieve(accountId);
+  } catch {
+    return null;
   }
 }
 
