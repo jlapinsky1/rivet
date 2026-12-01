@@ -147,8 +147,7 @@ async function sendQuoteEmail({ customerName, customerEmail, title, approvedPric
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#fff;color:#1a1a1a;">
       <div style="margin-bottom:28px;">
-        <span style="font-size:18px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#2e7d5a;">RIVET</span>
-        <div style="color:#999;font-size:11px;margin-top:2px;">${businessName}</div>
+        <span style="font-size:18px;font-weight:800;letter-spacing:0.02em;color:#2e7d5a;">${businessName}</span>
       </div>
       <h1 style="font-size:20px;font-weight:700;margin:0 0 8px;">Your estimate is ready, ${firstName}!</h1>
       <p style="color:#666;font-size:14px;line-height:1.6;margin:0 0 24px;">
@@ -179,7 +178,7 @@ async function sendQuoteEmail({ customerName, customerEmail, title, approvedPric
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `${businessName} via Rivet <${fromEmail}>`,
+        from: `${businessName} <${fromEmail}>`,
         to: [customerEmail],
         subject: `Your estimate is ready - ${title}`,
         html,
