@@ -139,6 +139,51 @@ Shared utilities in `netlify/functions/_shared/`:
 | `declineEmail.js` | Decline notification email template |
 | `commercialRequest.js` | Commercial photo linking + email helpers |
 
+### Stripe Connect architecture (current)
+
+Rivet uses **Stripe Connect Standard OAuth** for contractor account linking:
+
+1. `POST /api/stripe-connect-start`
+   - Verifies Supabase JWT and business membership.
+   - Builds a signed `state` payload (business/user/mode + expiry).
+   - Returns Stripe OAuth authorize URL (`connect.stripe.com/oauth/authorize`) with `scope=read_write`.
+2. `GET /api/stripe-connect-callback`
+   - Verifies signed `state`.
+   - Exchanges OAuth `code` for token and captures `stripe_user_id` (`acct_...`).
+   - Persists `businesses.settings.stripeAccountId`.
+   - Checks account readiness (`charges_enabled`, `details_submitted`) and updates:
+     - `stripeEnabled`
+     - `stripeOnboardingComplete`
+3. Payment APIs (`accept-work-item-quote`, etc.) continue using connected account context and `application_fee_amount` for platform fee collection.
+
+#### Why OAuth instead of creating connected accounts
+
+- Existing Stripe users select an existing account and authorize.
+- Avoids creating duplicate `acct_...` records and repeated KYC loops.
+- Keeps platform billing model intact (connected account + application fees).
+
+#### Required Stripe + env configuration
+
+- Stripe Connect Settings:
+  - Enable **Standard OAuth**.
+  - Add exact allowed redirect URI(s), including:
+    - `https://myrivet.io/api/stripe-connect-callback`
+- Netlify env vars:
+  - `STRIPE_CONNECT_CLIENT_ID_TEST`
+  - `STRIPE_CONNECT_CLIENT_ID_LIVE`
+  - `STRIPE_OAUTH_STATE_SECRET`
+  - `STRIPE_MODE` + mode-specific keys (`STRIPE_SECRET_KEY_TEST/LIVE`, `STRIPE_PUBLISHABLE_KEY_TEST/LIVE`)
+
+#### Operational gotchas (runbook-critical)
+
+- If Standard OAuth is disabled, Stripe returns:
+  - `"Standard OAuth is disabled for this Stripe Connect integration..."`
+- If callback URI mismatch exists, Stripe returns:
+  - `"Invalid redirect URI ... exactly matches one of the uris specified..."`
+- `STRIPE_MODE` must align with active keys (`_test_` vs `_live_`).
+- Frontend must send a valid Supabase bearer token; empty/stale tokens fail before Stripe.
+- Callback `state` must be signed and time-bounded; reject invalid/expired payloads.
+
 ### Database Layer (Supabase PostgreSQL)
 
 - **30+ tables** with Row-Level Security (RLS) on all tenant-scoped tables

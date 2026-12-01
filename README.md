@@ -64,6 +64,14 @@ STRIPE_SECRET_KEY=sk_test_...
 STRIPE_PUBLISHABLE_KEY=pk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_PRICE_ID=price_...
+STRIPE_MODE=test                         # test | live
+STRIPE_SECRET_KEY_TEST=sk_test_...
+STRIPE_SECRET_KEY_LIVE=sk_live_...       # or rk_live_... (restricted)
+STRIPE_PUBLISHABLE_KEY_TEST=pk_test_...
+STRIPE_PUBLISHABLE_KEY_LIVE=pk_live_...
+STRIPE_CONNECT_CLIENT_ID_TEST=ca_...     # Stripe Connect OAuth client id
+STRIPE_CONNECT_CLIENT_ID_LIVE=ca_...
+STRIPE_OAUTH_STATE_SECRET=...            # HMAC secret for OAuth callback state
 INTERNAL_SERVICE_KEY=
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
@@ -243,8 +251,8 @@ Returns 404 (not 403) when disabled — does not reveal its existence. Secret co
 | `/api/send-work-item-quote` | POST | admin JWT or service key | Unified quote sending (UI + agent). Generates token, sends email |
 | `/api/work-item-quote` | GET | quote token | Customer-safe quote DTO for acceptance page |
 | `/api/accept-work-item-quote` | POST | quote token | Accept quote. Plain or Stripe deposit (1% platform fee) |
-| `/api/stripe-connect-start` | POST | admin JWT | Create Accounts v2 connected account + onboarding link |
-| `/api/stripe-connect-callback` | GET | none | Return URL after Stripe-hosted onboarding |
+| `/api/stripe-connect-start` | POST | admin JWT | Start Stripe Connect OAuth (Standard) with signed `state` |
+| `/api/stripe-connect-callback` | GET | none | Handle OAuth callback (`code` + `state`), store connected `acct_...` |
 | `/api/stripe-connect-disconnect` | POST | admin JWT | Cancel subscription + remove connected account |
 | `/api/stripe-connect-webhook` | POST | Stripe sig | Handles account.updated, payment_intent.succeeded, invoice.payment_succeeded |
 | `/api/test/lookup` | GET + DELETE | X-Test-Secret | Test-only record lookup (disabled in prod) |
@@ -267,9 +275,11 @@ Returns 404 (not 403) when disabled — does not reveal its existence. Secret co
 
 ---
 
-## Stripe Connect
+## Stripe Connect (OAuth Standard)
 
-Rivet uses Stripe Connect with standard connected accounts. Each contractor connects their own Stripe account via the Integrations settings page. No Stripe keys are stored in the database.
+Rivet uses Stripe Connect with **Standard OAuth** accounts. Contractors connect an existing Stripe account via OAuth account picker/authorization. This avoids repeatedly creating new connected accounts and reduces KYC re-entry friction for existing Stripe users.
+
+No Stripe secret keys are stored in the database.
 
 ### How billing works end-to-end
 
@@ -289,13 +299,50 @@ Rivet uses Stripe Connect with standard connected accounts. Each contractor conn
 
 ```
 Contractor clicks "Connect with Stripe" (Integrations settings)
-  → stripe-connect-start.js creates standard connected account
-  → Creates account link → redirects to Stripe-hosted onboarding
-  → Contractor completes KYC, bank details on Stripe
-  → Redirected back to stripe-connect-callback.js
-  → Webhook (account.updated) fires when charges_enabled + details_submitted
-  → stripe-connect-webhook.js enables payments + creates platform Customer for invoicing
+  → stripe-connect-start.js validates JWT + business membership
+  → Builds signed OAuth state + redirects to connect.stripe.com/oauth/authorize
+  → Contractor signs into Stripe and selects existing account to connect
+  → Stripe redirects to /api/stripe-connect-callback?code=...&state=...
+  → callback exchanges code, persists stripeAccountId (acct_...)
+  → callback checks account readiness (charges_enabled + details_submitted)
+  → sets stripeEnabled + stripeOnboardingComplete accordingly
+  → webhook/account updates continue to synchronize readiness and billing entities
 ```
+
+### Stripe dashboard setup checklist
+
+1. Enable **Standard OAuth** in Stripe Connect settings.
+2. Add exact redirect URI(s):
+   - `https://myrivet.io/api/stripe-connect-callback`
+   - plus any dev/staging callback URLs used by your environments
+3. Copy OAuth Client IDs (`ca_...`) for test and live mode.
+4. Set Netlify env vars:
+   - `STRIPE_CONNECT_CLIENT_ID_TEST`
+   - `STRIPE_CONNECT_CLIENT_ID_LIVE`
+   - `STRIPE_OAUTH_STATE_SECRET`
+
+### End-to-end runbook (test mode)
+
+1. Set `STRIPE_MODE=test` and verify test key env vars are present.
+2. Ensure Stripe Connect Standard OAuth is enabled in test mode.
+3. Ensure redirect URI exactly matches callback path.
+4. In app: Settings → Integrations → Connect with Stripe.
+5. Stripe OAuth picker appears; choose existing sandbox account.
+6. Authorize and return to Rivet Integrations.
+7. Confirm status shows **Connected** and deposit controls are visible.
+8. Send a quote and accept with deposit.
+9. Verify PaymentIntent created on connected `acct_...` with `application_fee_amount`.
+10. Verify webhook marks deposit confirmed / approval state transitions.
+
+### Gotchas learned (important)
+
+- **Standard OAuth disabled**: Stripe returns `"Standard OAuth is disabled..."`.
+- **Redirect URI mismatch**: Stripe requires exact match (`scheme + host + path`, no typo/trailing mismatch).
+- **Mode/key mismatch**: test mode with live key (or reverse) causes confusing failures. Use mode-specific key vars.
+- **Missing OAuth client IDs**: connect-start fails if `STRIPE_CONNECT_CLIENT_ID_*` is not configured.
+- **JWT/project mismatch**: admin JWT must come from the same Supabase project configured on backend.
+- **Stale frontend auth**: missing/empty bearer token returns 401 and prevents connect start.
+- **Creating new connected accounts repeatedly** causes re-verification loops; OAuth avoids this for existing Stripe users.
 
 ### Quote acceptance + deposit flow
 
