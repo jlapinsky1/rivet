@@ -36,6 +36,9 @@ export default async function handler(req) {
   const requiredVars = {
     STRIPE_PRICE_ID: process.env.STRIPE_PRICE_ID,
     INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY,
+    STRIPE_CONNECT_CLIENT_ID: mode === 'test'
+      ? (process.env.STRIPE_CONNECT_CLIENT_ID_TEST || process.env.STRIPE_CONNECT_CLIENT_ID)
+      : (process.env.STRIPE_CONNECT_CLIENT_ID_LIVE || process.env.STRIPE_CONNECT_CLIENT_ID),
   };
 
   const optionalVars = {

@@ -1,12 +1,13 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
 
 /**
- * Start Stripe Connect onboarding via Accounts v2.
+ * Start Stripe Connect OAuth flow for Standard accounts.
  *
- * 1. Creates a connected account (merchant + customer dual role)
- * 2. Creates an account link for Stripe-hosted onboarding
- * 3. Returns the onboarding URL
+ * 1. Authenticates the current business user
+ * 2. Builds a signed OAuth state payload
+ * 3. Returns Stripe OAuth authorize URL
  *
  * POST /api/stripe-connect-start
  */
@@ -78,9 +79,6 @@ export default async function handler(req) {
       return errorResponse('STRIPE_MODE is live but active secret key is not a live key. Check Stripe env vars.', 500);
     }
 
-    const Stripe = (await import('stripe')).default;
-    const stripe = new Stripe(secretKey);
-
     const { data: biz } = await supabase
       .from('businesses')
       .select('name, settings')
@@ -90,80 +88,50 @@ export default async function handler(req) {
     const settings = biz?.settings && typeof biz.settings === 'object' && !Array.isArray(biz.settings)
       ? { ...biz.settings }
       : {};
-    let accountId = settings.stripeAccountId;
+    const accountId = settings.stripeAccountId;
     const siteUrl = process.env.URL || process.env.SITE_URL || 'http://localhost:8888';
-    const accountMode = settings.stripeMode;
-
-    // Clear stale account immediately if saved mode differs from current mode.
-    if (accountId && accountMode && accountMode !== mode) {
-      accountId = null;
-      delete settings.stripeAccountId;
-      delete settings.stripeEnabled;
-      delete settings.stripeOnboardingComplete;
-      settings.stripeMode = mode;
-      await supabase
-        .from('businesses')
-        .update({ settings })
-        .eq('id', businessId);
+    const oauthClientId = getStripeConnectClientId(mode);
+    if (!oauthClientId) {
+      return errorResponse('Stripe OAuth client not configured. Set STRIPE_CONNECT_CLIENT_ID_TEST/STRIPE_CONNECT_CLIENT_ID_LIVE.', 500);
     }
 
-    // Verify existing account is accessible with current key (catches test/live mismatch).
-    // Accounts created via /v2/core/accounts may not always validate through v1 retrieve,
-    // so we check both APIs before deciding the account is stale.
+    const Stripe = (await import('stripe')).default;
+    const stripe = new Stripe(secretKey);
     if (accountId) {
-      const exists = await verifyConnectedAccountExists({ stripe, secretKey, accountId });
-      if (!exists) {
-        // Account from different mode - clear it
-        accountId = null;
-        delete settings.stripeAccountId;
-        delete settings.stripeEnabled;
-        delete settings.stripeOnboardingComplete;
+      try {
+        const live = await stripe.accounts.retrieve(accountId);
+        if (live?.charges_enabled && live?.details_submitted) {
+          settings.stripeEnabled = true;
+          settings.stripeOnboardingComplete = true;
+          settings.stripeMode = mode;
+          await supabase
+            .from('businesses')
+            .update({ settings })
+            .eq('id', businessId);
+          return jsonResponse({ alreadyConnected: true, accountId });
+        }
+      } catch {
+        // Existing account may be stale or disconnected; OAuth callback will replace on success.
       }
     }
 
-    // If account is already fully onboarded, don't send user through onboarding again.
-    if (accountId) {
-      const live = await getV1AccountIfAvailable(stripe, accountId);
-      if (live?.charges_enabled && live?.details_submitted) {
-        settings.stripeEnabled = true;
-        settings.stripeOnboardingComplete = true;
-        settings.stripeMode = mode;
-        await supabase
-          .from('businesses')
-          .update({ settings })
-          .eq('id', businessId);
-        return jsonResponse({ alreadyConnected: true, accountId });
-      }
-    }
-
-    // Create a new connected account if one doesn't exist
-    if (!accountId) {
-      accountId = await createConnectedAccount({
-        secretKey,
-        businessId,
-        mode,
-        email: settings.email || user.email,
-        country: settings.stripeCountry || settings.country || 'US',
-      });
-
-      // Save account ID immediately
-      settings.stripeAccountId = accountId;
-      settings.stripeEnabled = false;
-      settings.stripeMode = mode;
-      await supabase
-        .from('businesses')
-        .update({ settings })
-        .eq('id', businessId);
-    }
-
-    // Create an account link for Stripe-hosted onboarding
-    const accountLink = await createAccountOnboardingLink(stripe, {
-      accountId,
-      siteUrl,
+    const state = createOauthState({
       businessId,
+      userId: user.id,
+      mode,
+      nonce: randomBytes(12).toString('hex'),
     });
+    const authorizeUrl = new URL('https://connect.stripe.com/oauth/authorize');
+    authorizeUrl.searchParams.set('response_type', 'code');
+    authorizeUrl.searchParams.set('client_id', oauthClientId);
+    authorizeUrl.searchParams.set('scope', 'read_write');
+    authorizeUrl.searchParams.set('state', state);
+    authorizeUrl.searchParams.set('redirect_uri', `${siteUrl}/api/stripe-connect-callback`);
+    if (settings.email || user.email) {
+      authorizeUrl.searchParams.set('stripe_user[email]', settings.email || user.email);
+    }
 
-    return jsonResponse({ url: accountLink.url, accountId });
+    return jsonResponse({ url: authorizeUrl.toString() });
   } catch (err) {
     console.error('stripe-connect-start error:', err);
     const details = {
@@ -231,118 +199,27 @@ async function resolveUserFromToken(supabase, token) {
   }
 }
 
-async function createConnectedAccount({ secretKey, businessId, mode, email, country }) {
-  const normalizedEmail = (email || '').trim().toLowerCase();
-  const normalizedCountry = (country || 'US').trim().toUpperCase();
-  const keyBase = `stripe-connect-start-${businessId}-${mode}-${normalizedCountry}-${normalizedEmail}`;
-  const v2IdempotencyKey = `${keyBase}-v2a`;
-    const configuration = buildAccountConfiguration();
-
-  const res = await fetch('https://api.stripe.com/v2/core/accounts', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${secretKey}`,
-      'Stripe-Version': '2026-11-18.endive',
-      'Content-Type': 'application/json',
-      'Idempotency-Key': v2IdempotencyKey,
-    },
-    body: JSON.stringify({
-      contact_email: email,
-      identity: { country },
-      // "full" requires a connect-capable configuration on the account.
-      configuration,
-      dashboard: 'full',
-      defaults: {
-        responsibilities: {
-          fees_collector: 'stripe',
-          losses_collector: 'stripe',
-        },
-      },
-    }),
-  });
-
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = body?.error?.message || JSON.stringify(body) || `Stripe v2 create failed (${res.status})`;
-    throw new Error(msg);
+function getStripeConnectClientId(mode) {
+  const isTest = mode === 'test';
+  if (isTest) {
+    return process.env.STRIPE_CONNECT_CLIENT_ID_TEST || process.env.STRIPE_CONNECT_CLIENT_ID || null;
   }
-
-  if (!body?.id) {
-    throw new Error('Stripe v2 create succeeded but no account id returned');
-  }
-  return body.id;
+  return process.env.STRIPE_CONNECT_CLIENT_ID_LIVE || process.env.STRIPE_CONNECT_CLIENT_ID || null;
 }
 
-function buildAccountConfiguration() {
-  // Merchant config is required for direct-charge style connect flows
-  // where the connected account accepts payments.
-  const configuration = { merchant: {} };
-  if (process.env.STRIPE_CONNECT_ENABLE_RECIPIENT === 'true') {
-    configuration.recipient = {};
+function createOauthState(payload) {
+  const secret = process.env.STRIPE_OAUTH_STATE_SECRET || process.env.INTERNAL_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) {
+    throw new Error('Missing STRIPE_OAUTH_STATE_SECRET (or INTERNAL_SERVICE_KEY)');
   }
-  if (process.env.STRIPE_CONNECT_ENABLE_CUSTOMER === 'true') {
-    configuration.customer = {};
-  }
-  return configuration;
-}
-
-async function verifyConnectedAccountExists({ stripe, secretKey, accountId }) {
-  // 1) Check Accounts v2 API first (new integrations path)
-  try {
-    const v2Res = await fetch(`https://api.stripe.com/v2/core/accounts/${encodeURIComponent(accountId)}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Stripe-Version': '2026-11-18.endive',
-      },
-    });
-    if (v2Res.ok) return true;
-  } catch {
-    // Continue to v1 fallback check.
-  }
-
-  // 2) Fallback to v1 retrieve for older accounts
-  try {
-    await stripe.accounts.retrieve(accountId);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function getV1AccountIfAvailable(stripe, accountId) {
-  try {
-    return await stripe.accounts.retrieve(accountId);
-  } catch {
-    return null;
-  }
-}
-
-async function createAccountOnboardingLink(stripe, { accountId, siteUrl, businessId }) {
-  const baseParams = {
-    account: accountId,
-    type: 'account_onboarding',
-    refresh_url: `${siteUrl}/admin?tab=settings&section=Integrations&stripe=refresh`,
-    return_url: `${siteUrl}/api/stripe-connect-callback?account=${accountId}&business=${businessId}`,
+  const fullPayload = {
+    ...payload,
+    iat: Date.now(),
+    exp: Date.now() + 15 * 60 * 1000,
   };
-
-  try {
-    // Ask Stripe to collect only currently-required fields for better repeat UX.
-    return await stripe.accountLinks.create({
-      ...baseParams,
-      collection_options: {
-        fields: 'currently_due',
-        future_requirements: 'omit',
-      },
-    });
-  } catch (err) {
-    const msg = String(err?.message || '');
-    // Some Stripe account/API combinations may not support collection_options yet.
-    if (msg.includes('collection_options') || msg.includes('future_requirements')) {
-      return stripe.accountLinks.create(baseParams);
-    }
-    throw err;
-  }
+  const body = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = createHmac('sha256', secret).update(body).digest('hex');
+  return `${body}.${sig}`;
 }
 
 export const config = { path: '/api/stripe-connect-start' };
