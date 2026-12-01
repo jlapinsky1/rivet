@@ -22,9 +22,17 @@ export default async function handler(req) {
     const requestedBusinessId = (req.headers.get('x-business-id') || '').trim();
     const supabase = getServiceClient();
 
-    const { data: authData, error: authErr } = await supabase.auth.getUser(token);
-    const user = authData?.user || null;
-    if (authErr || !user) {
+    const issuerHost = getJwtIssuerHost(token);
+    const backendHost = getSupabaseHost(process.env.SUPABASE_URL);
+    if (issuerHost && backendHost && issuerHost !== backendHost) {
+      return errorResponse(
+        `Unauthorized: token issuer (${issuerHost}) does not match backend Supabase project (${backendHost})`,
+        401
+      );
+    }
+
+    const { user, authError } = await resolveUserFromToken(supabase, token);
+    if (authError || !user) {
       const issuerHost = getJwtIssuerHost(token);
       const backendHost = getSupabaseHost(process.env.SUPABASE_URL);
       if (issuerHost && backendHost && issuerHost !== backendHost) {
@@ -33,7 +41,7 @@ export default async function handler(req) {
           401
         );
       }
-      return errorResponse(`Unauthorized: token rejected by backend Supabase (${authErr?.message || 'no user'})`, 401);
+      return errorResponse(`Unauthorized: token rejected by backend Supabase (${authError || 'no user'})`, 401);
     }
 
     const { data: memberships, error: memErr } = await supabase
@@ -170,6 +178,39 @@ function getSupabaseHost(url) {
     return url ? new URL(url).host : null;
   } catch {
     return null;
+  }
+}
+
+async function resolveUserFromToken(supabase, token) {
+  const { data: authData, error: authErr } = await supabase.auth.getUser(token);
+  if (authData?.user && !authErr) {
+    return { user: authData.user, authError: null };
+  }
+
+  let message = authErr?.message || 'no user';
+  const isSessionMissing = typeof message === 'string' && message.toLowerCase().includes('session missing');
+  if (!isSessionMissing) {
+    return { user: null, authError: message };
+  }
+
+  try {
+    const apiKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        apikey: apiKey,
+        authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!res.ok) {
+      const fallbackBody = await res.text();
+      return { user: null, authError: `Auth session missing! fallback auth/v1/user ${res.status}: ${fallbackBody}` };
+    }
+
+    const user = await res.json();
+    return { user, authError: null };
+  } catch (e) {
+    return { user: null, authError: `Auth session missing! fallback failed: ${e?.message || 'unknown error'}` };
   }
 }
 
