@@ -14,9 +14,29 @@ export const STRIPE_API_VERSION = '2025-05-28.basil';
  * Never expose STRIPE_SECRET_KEY through VITE_ variables.
  */
 export function getStripeClient() {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error('STRIPE_SECRET_KEY is required');
-  return new Stripe(key, { apiVersion: STRIPE_API_VERSION });
+  const { secretKey } = getStripeMode();
+  if (!secretKey) throw new Error('STRIPE_SECRET_KEY is required');
+  return new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION });
+}
+
+/**
+ * Returns the active Stripe secret/publishable keys based on STRIPE_MODE.
+ * Set STRIPE_MODE=test in Netlify env vars to use test keys.
+ * Falls back to STRIPE_SECRET_KEY if mode-specific vars aren't set.
+ */
+export function getStripeMode() {
+  const mode = (process.env.STRIPE_MODE || 'live').toLowerCase();
+  const isTest = mode === 'test';
+
+  const secretKey = isTest
+    ? (process.env.STRIPE_SECRET_KEY_TEST || process.env.STRIPE_SECRET_KEY)
+    : (process.env.STRIPE_SECRET_KEY_LIVE || process.env.STRIPE_SECRET_KEY);
+
+  const publishableKey = isTest
+    ? (process.env.STRIPE_PUBLISHABLE_KEY_TEST || process.env.STRIPE_PUBLISHABLE_KEY)
+    : (process.env.STRIPE_PUBLISHABLE_KEY_LIVE || process.env.STRIPE_PUBLISHABLE_KEY);
+
+  return { secretKey, publishableKey, mode: isTest ? 'test' : 'live' };
 }
 
 /**

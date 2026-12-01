@@ -1,4 +1,5 @@
 import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Monthly reconciliation: enforce $99 minimum platform fee.
@@ -24,7 +25,7 @@ export default async function handler(req) {
     }
   }
 
-  const secretKey = process.env.STRIPE_SECRET_KEY;
+  const { secretKey } = getStripeMode();
   if (!secretKey) return errorResponse('Stripe not configured', 500);
 
   try {

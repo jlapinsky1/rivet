@@ -1,4 +1,5 @@
 import { jsonResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Stripe configuration health check.
@@ -15,10 +16,18 @@ export default async function handler(req) {
   const checks = {};
   let allPassed = true;
 
-  // 1. Check env vars exist
+  // 0. Report active mode
+  const { secretKey: sk, publishableKey: pk, mode } = getStripeMode();
+  checks.stripe_mode = mode;
+
+  // 1. Check active keys exist
+  checks.secret_key = sk ? 'ok' : 'MISSING';
+  checks.publishable_key = pk ? 'ok' : 'MISSING';
+  if (!sk) allPassed = false;
+  if (!pk) allPassed = false;
+
+  // Check other required vars
   const requiredVars = {
-    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
-    STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
     STRIPE_PRICE_ID: process.env.STRIPE_PRICE_ID,
     INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY,
   };
@@ -38,19 +47,17 @@ export default async function handler(req) {
   }
 
   // 2. Validate key prefixes
-  const sk = process.env.STRIPE_SECRET_KEY || '';
   if (sk && !sk.startsWith('sk_') && !sk.startsWith('rk_')) {
-    checks.STRIPE_SECRET_KEY = 'INVALID PREFIX (expected sk_ or rk_)';
+    checks.secret_key = 'INVALID PREFIX (expected sk_ or rk_)';
     allPassed = false;
   }
 
-  const pk = process.env.STRIPE_PUBLISHABLE_KEY || '';
   if (pk && !pk.startsWith('pk_')) {
-    checks.STRIPE_PUBLISHABLE_KEY = 'INVALID PREFIX (expected pk_)';
+    checks.publishable_key = 'INVALID PREFIX (expected pk_)';
     allPassed = false;
   }
 
-  // 3. Check key environment matches (both test or both live)
+  // 3. Check key environment matches mode
   if (sk && pk) {
     const skEnv = sk.includes('_test_') ? 'test' : sk.includes('_live_') ? 'live' : 'unknown';
     const pkEnv = pk.includes('_test_') ? 'test' : pk.includes('_live_') ? 'live' : 'unknown';

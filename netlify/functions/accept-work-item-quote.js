@@ -1,4 +1,5 @@
 import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Accept a work item quote.
@@ -72,7 +73,7 @@ export default async function handler(req) {
     }
 
     // Stripe deposit flow - use platform key with connected account
-    const platformKey = process.env.STRIPE_SECRET_KEY;
+    const { secretKey: platformKey } = getStripeMode();
     if (!platformKey) return errorResponse('Stripe not configured on platform', 500);
     const Stripe = (await import('stripe')).default;
     const stripe = new Stripe(platformKey);

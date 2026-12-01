@@ -1,4 +1,5 @@
 import { getServiceClient } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Return URL after Stripe-hosted onboarding completes.
@@ -19,7 +20,7 @@ export default async function handler(req) {
     return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=error`);
   }
 
-  const secretKey = process.env.STRIPE_SECRET_KEY;
+  const { secretKey } = getStripeMode();
   if (!secretKey) {
     return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=error`);
   }

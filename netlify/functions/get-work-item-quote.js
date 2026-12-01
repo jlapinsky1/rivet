@@ -1,4 +1,5 @@
 import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Look up a work item quote by token.
@@ -48,7 +49,8 @@ export default async function handler(req) {
     const depositPercent = s.depositPercent ?? 50;
 
     // Platform publishable key for Stripe Elements on the customer page
-    const stripePk = stripeEnabled ? (process.env.STRIPE_PUBLISHABLE_KEY || null) : null;
+    const { publishableKey } = getStripeMode();
+    const stripePk = stripeEnabled ? (publishableKey || null) : null;
 
     return jsonResponse({
       workItem: {

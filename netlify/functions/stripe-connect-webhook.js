@@ -1,4 +1,5 @@
 import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Platform-level Stripe webhook for Connect events.
@@ -16,7 +17,7 @@ import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabas
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
 
-  const secretKey = process.env.STRIPE_SECRET_KEY;
+  const { secretKey } = getStripeMode();
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
   try {

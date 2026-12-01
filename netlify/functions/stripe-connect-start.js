@@ -1,4 +1,5 @@
-import { verifyBusinessMember, getServiceClient, getClientIp, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { verifyBusinessMember, getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { getStripeMode } from './_shared/stripe.js';
 
 /**
  * Start Stripe Connect onboarding via Accounts v2.
@@ -16,7 +17,7 @@ export default async function handler(req) {
     const member = await verifyBusinessMember(req);
     if (!member) return errorResponse('Unauthorized', 401);
 
-    const secretKey = process.env.STRIPE_SECRET_KEY;
+    const { secretKey } = getStripeMode();
     if (!secretKey) return errorResponse('Stripe not configured', 500);
 
     const Stripe = (await import('stripe')).default;
