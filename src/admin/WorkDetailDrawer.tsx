@@ -53,10 +53,12 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [closeOutNotes, setCloseOutNotes] = useState('');
   const [closeOutLoading, setCloseOutLoading] = useState(false);
   const [closeOutError, setCloseOutError] = useState<string | null>(null);
-  const [paymentAmount, setPaymentAmount] = useState(String(item.price));
+  const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
-  const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
 
   const { business, user } = useAuth();
   const businessId = business?.businessId ?? 'default';
@@ -250,14 +252,14 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
 
   async function requestCustomerPayment() {
     setPaymentLoading(true);
-    setPaymentError(null);
-    setPaymentSuccess(null);
+    setActionError(null);
+    setActionSuccess(null);
     try {
       const repo = await getRepo();
-      const amount = Number(paymentAmount);
+      const amount = Number(price || item.price);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid payment amount');
       const result = await repo.requestWorkItemPayment(item.id, amount);
-      setPaymentSuccess(
+      setActionSuccess(
         result?.emailSent
           ? 'Payment link sent to customer.'
           : 'Payment link created. Copy and send it manually if email delivery is disabled.'
@@ -267,9 +269,37 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       }
       onActionComplete?.();
     } catch (err: any) {
-      setPaymentError(err?.message || 'Failed to request payment');
+      setActionError(err?.message || 'Failed to request payment');
     } finally {
       setPaymentLoading(false);
+    }
+  }
+
+  async function executeSchedule() {
+    if (!scheduleDate || !scheduleTime) {
+      setScheduleError('Choose both a date and time.');
+      return;
+    }
+    setScheduleLoading(true);
+    setScheduleError(null);
+    try {
+      const iso = new Date(`${scheduleDate}T${scheduleTime}:00`).toISOString();
+      const { error } = await supabase
+        .from('work_items')
+        .update({
+          op_status: 'scheduled',
+          preferred_date: iso,
+        })
+        .eq('id', item.id)
+        .eq('business_id', businessId);
+      if (error) throw error;
+      setShowScheduleForm(false);
+      setActionSuccess(`Scheduled for ${scheduleDate} at ${scheduleTime}.`);
+      onActionComplete?.();
+    } catch (err: any) {
+      setScheduleError(err?.message || 'Failed to schedule job');
+    } finally {
+      setScheduleLoading(false);
     }
   }
 
@@ -293,6 +323,8 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const priceStatus = price >= item.price ? 'take' : price >= item.price * 0.82 ? 'review' : 'pass';
   const priceMessage = priceStatus === 'take' ? 'Recommended price for this job.' : priceStatus === 'review' ? 'Below your target earnings rate.' : 'We recommend passing at this price.';
   const isCommercial = item.source === 'commercial_work_order';
+  const canTakeDecisionActions = item.opStatus === 'needs_review' || item.opStatus === 'quoted';
+  const canOperateJob = ['approved', 'scheduled', 'in_progress'].includes(item.opStatus);
   // If agent says scope is ready OR owner manually overrides, make the job quotable in UI
   // (recommendation remains 'review' in DB for analysis/training).
   const effectiveRec = ((scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote || reviewOverride)
@@ -628,7 +660,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           )}
 
           {/* Review job UI */}
-          {effectiveRec === 'review' && (
+          {canTakeDecisionActions && effectiveRec === 'review' && (
             <>
               <div className="detail-section review-contact-prompt">
                 <div className="section-heading"><h3>Contact customer</h3></div>
@@ -718,7 +750,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           )}
 
           {/* Price editor */}
-          {effectiveRec !== 'review' && <div className="detail-section quote-editor">
+          {canTakeDecisionActions && effectiveRec !== 'review' && <div className="detail-section quote-editor">
             <div className="section-heading"><h3>Set your price</h3><span>Change it if needed</span></div>
             <label htmlFor="price" className="quote-label">Your {isCommercial ? 'invoice' : 'quote'} amount</label>
             <div className="price-input">
@@ -826,34 +858,6 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 <h3>Close out job</h3>
                 <span>Records actuals so estimates improve</span>
               </div>
-              {!isCommercial && item.billingStatus !== 'paid' && (
-                <div className="closeout-form" style={{ marginBottom: 16 }}>
-                  <p className="closeout-why" style={{ marginBottom: 10 }}>
-                    No-deposit flow: send a payment link when you're ready to charge the customer.
-                  </p>
-                  <label>
-                    Amount to charge ($)
-                    <input
-                      type="number"
-                      step="1"
-                      min="1"
-                      value={paymentAmount}
-                      onChange={e => setPaymentAmount(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    className="closeout-trigger-btn"
-                    onClick={requestCustomerPayment}
-                    disabled={paymentLoading}
-                    type="button"
-                    style={{ marginTop: 8 }}
-                  >
-                    {paymentLoading ? <><Loader2 size={14} className="spin" /> Sending...</> : 'Send payment link'}
-                  </button>
-                  {paymentError && <p className="closeout-error">{paymentError}</p>}
-                  {paymentSuccess && <p className="drawer-action-feedback success" style={{ marginTop: 8 }}>{paymentSuccess}</p>}
-                </div>
-              )}
               {!showCloseOut ? (
                 <button className="closeout-trigger-btn" onClick={() => setShowCloseOut(true)}>
                   Mark job complete &amp; record actuals
@@ -911,6 +915,31 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </div>
           )}
 
+          {canOperateJob && showScheduleForm && (
+            <div className="detail-section">
+              <div className="section-heading"><h3>{item.opStatus === 'scheduled' ? 'Reschedule job' : 'Schedule job'}</h3></div>
+              <div className="closeout-form">
+                <label>
+                  Date
+                  <input type="date" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)} />
+                </label>
+                <label>
+                  Time
+                  <input type="time" value={scheduleTime} onChange={e => setScheduleTime(e.target.value)} />
+                </label>
+                {scheduleError && <p className="closeout-error">{scheduleError}</p>}
+                <div className="drawer-actions" style={{ padding: 0, borderTop: 0, position: 'static', background: 'transparent' }}>
+                  <button className="btn-secondary" onClick={() => setShowScheduleForm(false)} disabled={scheduleLoading}>
+                    Cancel
+                  </button>
+                  <button className="btn-primary-cta take" onClick={executeSchedule} disabled={scheduleLoading}>
+                    {scheduleLoading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Save Schedule <ArrowRight size={17} /></>}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
 
         {/* Action feedback */}
@@ -955,6 +984,36 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </button>
             <button className="btn-primary-cta take" onClick={executeCloseOut} disabled={closeOutLoading || !closeOutHours}>
               {closeOutLoading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Complete job &amp; save<ArrowRight size={17} /></>}
+            </button>
+          </div>
+        ) : canOperateJob ? (
+          <div className="drawer-actions triple">
+            <button
+              className="btn-secondary"
+              onClick={() => setShowScheduleForm(true)}
+              disabled={scheduleLoading}
+            >
+              {item.opStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
+            </button>
+            <button
+              className="btn-primary-cta review"
+              onClick={requestCustomerPayment}
+              disabled={paymentLoading || item.billingStatus === 'paid' || isCommercial}
+            >
+              {item.billingStatus === 'paid'
+                ? 'Invoice Paid'
+                : paymentLoading
+                  ? 'Sending...'
+                  : 'Send Invoice'} <ArrowRight size={17} />
+            </button>
+            <button className="btn-primary-cta take" onClick={() => setShowCloseOut(true)}>
+              Mark Complete <ArrowRight size={17} />
+            </button>
+          </div>
+        ) : !canTakeDecisionActions ? (
+          <div className="drawer-actions">
+            <button className="btn-secondary" onClick={onClose}>
+              Close
             </button>
           </div>
         ) : (
