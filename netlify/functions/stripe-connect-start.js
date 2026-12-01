@@ -123,7 +123,6 @@ export default async function handler(req) {
     // Create a new connected account if one doesn't exist
     if (!accountId) {
       accountId = await createConnectedAccount({
-        stripe,
         secretKey,
         businessId,
         mode,
@@ -217,57 +216,59 @@ async function resolveUserFromToken(supabase, token) {
   }
 }
 
-async function createConnectedAccount({ stripe, secretKey, businessId, mode, email, country }) {
+async function createConnectedAccount({ secretKey, businessId, mode, email, country }) {
   const normalizedEmail = (email || '').trim().toLowerCase();
   const normalizedCountry = (country || 'US').trim().toUpperCase();
   const keyBase = `stripe-connect-start-${businessId}-${mode}-${normalizedCountry}-${normalizedEmail}`;
   const v2IdempotencyKey = `${keyBase}-v2a`;
-  const v1IdempotencyKey = `${keyBase}-v1a`;
+    const configuration = buildAccountConfiguration();
 
-  try {
-    const res = await fetch('https://api.stripe.com/v2/core/accounts', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Stripe-Version': '2026-11-18.endive',
-        'Content-Type': 'application/json',
-        'Idempotency-Key': v2IdempotencyKey,
-      },
-      body: JSON.stringify({
-        contact_email: email,
-        identity: { country },
-        dashboard: 'full',
-        defaults: {
-          responsibilities: {
-            fees_collector: 'stripe',
-            losses_collector: 'stripe',
-          },
+  const res = await fetch('https://api.stripe.com/v2/core/accounts', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      'Stripe-Version': '2026-11-18.endive',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': v2IdempotencyKey,
+    },
+    body: JSON.stringify({
+      contact_email: email,
+      identity: { country },
+      // "full" requires a connect-capable configuration on the account.
+      configuration,
+      dashboard: 'full',
+      defaults: {
+        responsibilities: {
+          fees_collector: 'stripe',
+          losses_collector: 'stripe',
         },
-      }),
-    });
+      },
+    }),
+  });
 
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = body?.error?.message || JSON.stringify(body) || `Stripe v2 create failed (${res.status})`;
-      throw new Error(msg);
-    }
-
-    if (!body?.id) {
-      throw new Error('Stripe v2 create succeeded but no account id returned');
-    }
-    return body.id;
-  } catch (v2Err) {
-    // Keep connect flow resilient if v2 is unavailable in a given account/region yet.
-    console.warn('Stripe Accounts v2 create failed; falling back to v1:', v2Err?.message || v2Err);
-    const account = await stripe.accounts.create({
-      type: 'standard',
-      email,
-      country,
-    }, {
-      idempotencyKey: v1IdempotencyKey,
-    });
-    return account.id;
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = body?.error?.message || JSON.stringify(body) || `Stripe v2 create failed (${res.status})`;
+    throw new Error(msg);
   }
+
+  if (!body?.id) {
+    throw new Error('Stripe v2 create succeeded but no account id returned');
+  }
+  return body.id;
+}
+
+function buildAccountConfiguration() {
+  // Merchant config is required for direct-charge style connect flows
+  // where the connected account accepts payments.
+  const configuration = { merchant: {} };
+  if (process.env.STRIPE_CONNECT_ENABLE_RECIPIENT === 'true') {
+    configuration.recipient = {};
+  }
+  if (process.env.STRIPE_CONNECT_ENABLE_CUSTOMER === 'true') {
+    configuration.customer = {};
+  }
+  return configuration;
 }
 
 export const config = { path: '/api/stripe-connect-start' };
