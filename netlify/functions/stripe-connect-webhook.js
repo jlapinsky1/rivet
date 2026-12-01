@@ -85,17 +85,11 @@ async function handleAccountUpdated(event, supabase, secretKey) {
 
   let isActive = false;
   try {
-    const account = await stripe.v2.core.accounts.retrieve(accountId);
-    isActive = account.configuration?.merchant?.capabilities?.card_payments?.status === 'active';
-  } catch {
-    // Fall back to v1 account check
-    try {
-      const account = await stripe.accounts.retrieve(accountId);
-      isActive = account.charges_enabled;
-    } catch (e2) {
-      console.error('Failed to check account status:', e2.message);
-      return;
-    }
+    const account = await stripe.accounts.retrieve(accountId);
+    isActive = account.charges_enabled && account.details_submitted;
+  } catch (e2) {
+    console.error('Failed to check account status:', e2.message);
+    return;
   }
 
   if (!isActive) return;

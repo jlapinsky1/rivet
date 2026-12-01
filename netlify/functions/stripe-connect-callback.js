@@ -28,8 +28,8 @@ export default async function handler(req) {
     const Stripe = (await import('stripe')).default;
     const stripe = new Stripe(secretKey);
 
-    // Check account status
-    const account = await stripe.v2.core.accounts.retrieve(accountId);
+    // Check account status via v1 API
+    const account = await stripe.accounts.retrieve(accountId);
 
     const supabase = getServiceClient();
     const { data: biz } = await supabase
@@ -41,9 +41,8 @@ export default async function handler(req) {
     const settings = biz?.settings || {};
     settings.stripeAccountId = accountId;
 
-    // Check if merchant card_payments capability is active
-    const cardPayments = account.configuration?.merchant?.capabilities?.card_payments;
-    if (cardPayments?.status === 'active') {
+    // Check if onboarding is complete and charges are enabled
+    if (account.charges_enabled && account.details_submitted) {
       settings.stripeEnabled = true;
       settings.stripeOnboardingComplete = true;
     } else {
