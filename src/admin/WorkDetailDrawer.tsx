@@ -9,7 +9,7 @@ import { useWorkItemsContext } from './WorkItemsContext';
 import { useGoalData } from './useGoalData';
 import { useSettings } from './useSettings';
 import { recCopy, recIcon, reasonGlyph, sourceLabel, StatusBadge, BillingBadge } from './components';
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, ExternalLink, Loader2, MapPin, Phone, Mail, FileText, Building2, User, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, ExternalLink, Loader2, MapPin, Phone, Mail, FileText, Building2, User, X } from 'lucide-react';
 import { useMaterialPricer } from '../hooks/useMaterialPricer';
 import { getRepo } from '../utils/repository';
 import { buildEstimate } from '../utils/estimateBuilder';
@@ -103,6 +103,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [quoteResult, setQuoteResult] = useState<null | { price: number; emailSent: boolean; commercial: boolean }>(null);
 
   // Close-out form — shown for in_progress / approved / scheduled jobs
   const [showCloseOut, setShowCloseOut] = useState(false);
@@ -459,6 +460,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     try {
       const repo = await getRepo();
 
+      let emailSent = true;
       if (isCommercial) {
         // Commercial flow: bookings table + Stripe invoice
         const settings = getSettings();
@@ -489,19 +491,16 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           },
         });
       } else {
-        // Handyman flow: unified send-work-item-quote endpoint
-        await repo.sendWorkItemQuote(item.id, price);
+        const result = await repo.sendWorkItemQuote(item.id, price);
+        emailSent = result?.emailSent !== false;
       }
 
       // Record the owner's decision with full situational context
       const action: OwnerAction = price !== item.price ? 'approved_adjusted' : 'approved';
       await recordOwnerDecision(action, price, price, reasonCode);
 
-      setActionSuccess(isCommercial ? 'Work order accepted' : 'Quote sent! Check your email to see what the customer received.');
+      setQuoteResult({ price, emailSent, commercial: isCommercial });
       onActionComplete?.();
-      setTimeout(() => {
-        onClose();
-      }, 3000);
     } catch (err: any) {
       setActionError(err.message || 'Action failed');
     } finally {
@@ -531,9 +530,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const pendingRecPrompt = actionPrompt ? recReasonPrompt(effectiveRec, actionPrompt.intent) : null;
 
   return (
-    <div className="drawer-backdrop" onMouseDown={onClose}>
+    <div className="drawer-backdrop" onMouseDown={() => { if (!quoteResult) onClose(); }}>
       <aside className="job-drawer" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="drawer-close" onClick={onClose} aria-label="Close details"><X size={20} /></button>
+        <button className="drawer-close" onClick={() => { if (!quoteResult) onClose(); }} aria-label="Close details"><X size={20} /></button>
         <div className="drawer-photo">
           {item.photos[0] ? (
             <img src={item.photos[0]} alt={item.title} />
@@ -1039,6 +1038,27 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         )}
       </aside>
+      {quoteResult && (
+        <div className="complete-modal-backdrop" onMouseDown={e => e.stopPropagation()}>
+          <div className="complete-modal quote-sent-modal" role="dialog" aria-labelledby="quote-sent-title" onMouseDown={e => e.stopPropagation()}>
+            <div className="quote-sent-mark" aria-hidden="true"><Check size={28} /></div>
+            <h2 id="quote-sent-title">{quoteResult.commercial ? 'Work order accepted' : 'Estimate sent'}</h2>
+            <p className="quote-sent-amount">${quoteResult.price.toLocaleString()}</p>
+            <p className="complete-modal-lead">
+              {item.customerName || 'The customer'} gets this from your business
+              {item.email ? <> at <strong>{item.email}</strong></> : null}.
+            </p>
+            {quoteResult.emailSent ? (
+              <p className="quote-sent-note">The job stays Quoted until they accept it.</p>
+            ) : (
+              <p className="closeout-error">The estimate was saved, but the email did not send.</p>
+            )}
+            <button className="btn-primary-cta take" type="button" onClick={() => { setQuoteResult(null); onClose(); }}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
       {showScheduleForm && (
         <ScheduleModal
           title={item.opStatus === 'scheduled' ? 'Reschedule job' : 'Schedule job'}

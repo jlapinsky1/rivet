@@ -792,6 +792,18 @@ img { display: block; max-width: 100%; }
   background: var(--brand-tint); color: var(--text-primary);
   font: 700 15px 'Manrope', sans-serif;
 }
+.quote-sent-modal { align-items: center; text-align: center; padding: 48px 40px 36px; gap: 14px; }
+.quote-sent-mark {
+  width: 64px; height: 64px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--brand); color: #fff;
+  margin-bottom: 8px;
+}
+.quote-sent-modal h2 { margin: 0; font: 750 32px 'Manrope', sans-serif; letter-spacing: -.03em; }
+.quote-sent-amount { margin: 0; font: 800 42px 'Manrope', sans-serif; letter-spacing: -.04em; color: var(--brand); }
+.quote-sent-modal .complete-modal-lead { margin: 0; max-width: 360px; }
+.quote-sent-note { margin: 0; color: var(--text-secondary); font-size: 15px; }
+.quote-sent-modal .btn-primary-cta { width: 100%; margin-top: 12px; }
 
 /* ===== PLACEHOLDER ===== */
 .placeholder-page {
