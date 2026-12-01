@@ -61,6 +61,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [contractorNotes, setContractorNotes] = useState(item.contractorNotes ?? '');
   const [scopeAnalysis, setScopeAnalysis] = useState(item.scopeAnalysis ?? null);
   const [scopeLoading, setScopeLoading] = useState(false);
+  const [reviewOverride, setReviewOverride] = useState(false);
 
   // Materials BOM
   const [bom, setBom] = useState<MaterialsBom | null>(item.materialsBom ?? null);
@@ -229,8 +230,11 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const priceStatus = price >= item.price ? 'take' : price >= item.price * 0.82 ? 'review' : 'pass';
   const priceMessage = priceStatus === 'take' ? 'Recommended price for this job.' : priceStatus === 'review' ? 'Below your target earnings rate.' : 'We recommend passing at this price.';
   const isCommercial = item.source === 'commercial_work_order';
-  // When agent says readyToQuote, treat the job as quotable in the UI (recommendation stays 'review' in DB)
-  const effectiveRec = (scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote ? 'take' as const : item.recommendation;
+  // If agent says scope is ready OR owner manually overrides, make the job quotable in UI
+  // (recommendation remains 'review' in DB for analysis/training).
+  const effectiveRec = ((scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote || reviewOverride)
+    ? 'take' as const
+    : item.recommendation;
   const copy = recCopy(effectiveRec, item.rate, item.suggestedPrice, item.price, item.lookFirst, item.walkAwayPrice);
   const jobSummary = (item.contractorNotes || item.customerNotes || item.description || '').trim();
   const sentenceIsRedundant = !item.walkAwayPrice && (effectiveRec === 'take' || effectiveRec === 'take_at_price');
@@ -641,6 +645,20 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 >
                   {scopeLoading ? <><Loader2 size={14} className="spin" /> Reviewing...</> : 'Save'}
                 </button>
+                {!scopeLoading && !scopeAnalysis?.readyToQuote && (
+                  <div className="review-action-hint" style={{ marginTop: 12 }}>
+                    <p className="review-hint-text" style={{ marginBottom: 10 }}>
+                      Still blocked? You can move forward and quote manually.
+                    </p>
+                    <button
+                      className="btn-primary-cta take"
+                      type="button"
+                      onClick={() => setReviewOverride(true)}
+                    >
+                      Quote Anyway <ArrowRight size={17} />
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           )}
