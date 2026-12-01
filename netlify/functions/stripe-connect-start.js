@@ -122,14 +122,14 @@ export default async function handler(req) {
 
     // Create a new connected account if one doesn't exist
     if (!accountId) {
-      const account = await stripe.accounts.create({
-        type: 'standard',
+      accountId = await createConnectedAccount({
+        stripe,
+        secretKey,
+        businessId,
+        mode,
         email: settings.email || user.email,
-      }, {
-        idempotencyKey: `stripe-connect-start-${businessId}-${mode}`,
+        country: settings.stripeCountry || settings.country || 'US',
       });
-
-      accountId = account.id;
 
       // Save account ID immediately
       settings.stripeAccountId = accountId;
@@ -214,6 +214,55 @@ async function resolveUserFromToken(supabase, token) {
     return { user, authError: null };
   } catch (e) {
     return { user: null, authError: `Auth session missing! fallback failed: ${e?.message || 'unknown error'}` };
+  }
+}
+
+async function createConnectedAccount({ stripe, secretKey, businessId, mode, email, country }) {
+  const idempotencyKey = `stripe-connect-start-${businessId}-${mode}`;
+
+  try {
+    const res = await fetch('https://api.stripe.com/v2/core/accounts', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Stripe-Version': '2026-11-18.endive',
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify({
+        contact_email: email,
+        identity: { country },
+        dashboard: 'full',
+        defaults: {
+          responsibilities: {
+            fees_collector: 'stripe',
+            losses_collector: 'stripe',
+          },
+        },
+      }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = body?.error?.message || JSON.stringify(body) || `Stripe v2 create failed (${res.status})`;
+      throw new Error(msg);
+    }
+
+    if (!body?.id) {
+      throw new Error('Stripe v2 create succeeded but no account id returned');
+    }
+    return body.id;
+  } catch (v2Err) {
+    // Keep connect flow resilient if v2 is unavailable in a given account/region yet.
+    console.warn('Stripe Accounts v2 create failed; falling back to v1:', v2Err?.message || v2Err);
+    const account = await stripe.accounts.create({
+      type: 'standard',
+      email,
+      country,
+    }, {
+      idempotencyKey,
+    });
+    return account.id;
   }
 }
 
