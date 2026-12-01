@@ -1027,6 +1027,7 @@ img { display: block; max-width: 100%; }
 }
 .stripe-status { font-size: 13px; color: var(--text-muted); font-weight: 500; }
 .stripe-status.connected { color: var(--brand); }
+.stripe-status.pending { color: #e67e22; }
 .btn-stripe-connect {
   background: #635bff; color: #fff; border: none; border-radius: 8px;
   padding: 10px 20px; font-size: 14px; font-weight: 600;

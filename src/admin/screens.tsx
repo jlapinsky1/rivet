@@ -834,22 +834,29 @@ function ProfitabilityPlanner({ settings, onSave }: { settings: any; onSave: (u:
 /* ===== MILEAGE CALCULATOR ===== */
 /* ===== INTEGRATIONS SETTINGS ===== */
 function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u: Record<string, any>) => void }) {
-  const isConnected = !!settings.stripeAccountId;
+  const isConnected = settings.stripeEnabled && settings.stripeAccountId;
+  const isPending = settings.stripeAccountId && !settings.stripeEnabled;
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
 
   // Check URL params for Stripe Connect callback result
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const stripeResult = params.get('stripe');
-    if (stripeResult === 'success' || stripeResult === 'error' || stripeResult === 'cancelled') {
-      // Clean the URL without reloading
+    if (stripeResult) {
       const url = new URL(window.location.href);
       url.searchParams.delete('stripe');
       window.history.replaceState({}, '', url.toString());
       if (stripeResult === 'success') {
-        // Reload settings to pick up the new stripeAccountId
+        setFlash('Stripe connected! You can now collect payments.');
         window.location.reload();
+      } else if (stripeResult === 'pending') {
+        setFlash('Stripe is reviewing your account. Payments will be enabled once verification is complete.');
+      } else if (stripeResult === 'refresh') {
+        setFlash('Onboarding session expired. Click Connect to try again.');
+      } else if (stripeResult === 'error') {
+        setFlash('Something went wrong connecting Stripe. Please try again.');
       }
     }
   }, []);
@@ -882,18 +889,23 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
       <h3>Payments</h3>
       <p className="settings-description">Collect deposits and accept card payments from customers.</p>
 
+      {flash && <div className="settings-warning" style={{ marginBottom: 16 }}>{flash}</div>}
+
       <div className="stripe-connect-card">
         <div className="stripe-connect-row">
           <div className="stripe-connect-info">
             <span className="stripe-badge">stripe</span>
-            {isConnected
-              ? <span className="stripe-status connected">Connected</span>
-              : <span className="stripe-status">Not connected</span>
-            }
+            {isConnected && <span className="stripe-status connected">Connected</span>}
+            {isPending && <span className="stripe-status pending">Pending verification</span>}
+            {!isConnected && !isPending && <span className="stripe-status">Not connected</span>}
           </div>
           {isConnected ? (
             <button className="btn-disconnect" onClick={handleDisconnect} disabled={disconnecting}>
               {disconnecting ? 'Disconnecting...' : 'Disconnect'}
+            </button>
+          ) : isPending ? (
+            <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
+              {connecting ? 'Redirecting...' : 'Continue Setup'}
             </button>
           ) : (
             <button className="btn-stripe-connect" onClick={handleConnect} disabled={connecting}>
@@ -903,12 +915,17 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
         </div>
         {isConnected && (
           <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
-            Account <code>{settings.stripeAccountId}</code> is linked. Payments go directly to your Stripe account.
+            Payments go directly to your Stripe account. Rivet takes a 1% platform fee on each transaction.
           </small>
         )}
-        {!isConnected && (
+        {isPending && (
           <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
-            Connect your Stripe account to collect deposits and accept card payments. You'll be redirected to Stripe to authorize securely.
+            Stripe is verifying your account. Once approved, you'll be able to collect payments. Click Continue Setup if you need to provide more information.
+          </small>
+        )}
+        {!isConnected && !isPending && (
+          <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
+            Connect your Stripe account to collect deposits and accept card payments. You'll be redirected to Stripe to set up securely.
           </small>
         )}
       </div>

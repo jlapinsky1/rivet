@@ -278,7 +278,7 @@ const supabaseRepo = {
   },
 
   async stripeConnectStart() {
-    return adminFetch('/api/stripe-connect-start');
+    return adminFetch('/api/stripe-connect-start', { method: 'POST' });
   },
 
   async stripeConnectDisconnect() {

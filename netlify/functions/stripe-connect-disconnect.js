@@ -2,7 +2,7 @@ import { verifyBusinessMember, getServiceClient, jsonResponse, errorResponse } f
 
 /**
  * Disconnect Stripe Connect account from a business.
- * Removes the stripeAccountId from business settings.
+ * Cancels the platform subscription and removes the account link.
  *
  * POST /api/stripe-connect-disconnect
  */
@@ -21,29 +21,31 @@ export default async function handler(req) {
     .single();
 
   const settings = biz?.settings || {};
+  const accountId = settings.stripeAccountId;
+  const subscriptionId = settings.stripeSubscriptionId;
+
+  // Cancel subscription if one exists
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (secretKey && subscriptionId) {
+    try {
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(secretKey);
+      await stripe.subscriptions.cancel(subscriptionId);
+    } catch (e) {
+      console.warn('Failed to cancel subscription (non-fatal):', e.message);
+    }
+  }
+
+  // Clean up settings
   delete settings.stripeAccountId;
+  delete settings.stripeSubscriptionId;
+  delete settings.stripeOnboardingComplete;
   settings.stripeEnabled = false;
 
   await supabase
     .from('businesses')
     .update({ settings })
     .eq('id', member.businessId);
-
-  // Optionally deauthorize on Stripe's side
-  const secretKey = process.env.STRIPE_SECRET_KEY;
-  if (secretKey && biz?.settings?.stripeAccountId) {
-    try {
-      const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(secretKey);
-      await stripe.oauth.deauthorize({
-        client_id: process.env.STRIPE_CONNECT_CLIENT_ID,
-        stripe_user_id: biz.settings.stripeAccountId,
-      });
-    } catch (e) {
-      // Non-fatal - account is already disconnected on our side
-      console.warn('Stripe deauthorize failed (non-fatal):', e.message);
-    }
-  }
 
   return jsonResponse({ success: true });
 }

@@ -1,28 +1,21 @@
 import { getServiceClient } from './_shared/supabase.js';
 
 /**
- * Stripe Connect OAuth callback.
- * Stripe redirects here after the contractor authorizes.
- * Exchanges the code for a connected account ID and stores it.
+ * Return URL after Stripe-hosted onboarding completes.
  *
- * GET /api/stripe-connect-callback?code=...&state=businessId
+ * When the contractor finishes KYC on Stripe, they're redirected here.
+ * We check the account status and mark stripeEnabled if card_payments is active.
+ * The subscription is created by the webhook when capability_status_updated fires.
+ *
+ * GET /api/stripe-connect-callback?account=acct_xxx&business=biz_xxx
  */
 export default async function handler(req) {
-  if (req.method !== 'GET') return redirect('/?stripe=error');
-
   const url = new URL(req.url);
-  const code = url.searchParams.get('code');
-  const businessId = url.searchParams.get('state');
-  const error = url.searchParams.get('error');
-
+  const accountId = url.searchParams.get('account');
+  const businessId = url.searchParams.get('business');
   const siteUrl = process.env.URL || process.env.SITE_URL || 'http://localhost:8888';
 
-  // User denied access
-  if (error) {
-    return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=cancelled`);
-  }
-
-  if (!code || !businessId) {
+  if (!accountId || !businessId) {
     return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=error`);
   }
 
@@ -32,25 +25,12 @@ export default async function handler(req) {
   }
 
   try {
-    // Exchange authorization code for connected account ID
-    const resp = await fetch('https://connect.stripe.com/oauth/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'authorization_code',
-        code,
-        client_secret: secretKey,
-      }),
-    });
+    const Stripe = (await import('stripe')).default;
+    const stripe = new Stripe(secretKey);
 
-    const data = await resp.json();
+    // Check account status
+    const account = await stripe.v2.core.accounts.retrieve(accountId);
 
-    if (data.error || !data.stripe_user_id) {
-      console.error('Stripe Connect token exchange failed:', data.error_description || data.error);
-      return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=error`);
-    }
-
-    // Store the connected account ID in business settings
     const supabase = getServiceClient();
     const { data: biz } = await supabase
       .from('businesses')
@@ -59,21 +39,27 @@ export default async function handler(req) {
       .single();
 
     const settings = biz?.settings || {};
-    settings.stripeAccountId = data.stripe_user_id;
-    settings.stripeEnabled = true;
-    // Clean up any old raw keys if they exist
-    delete settings.stripeSecretKey;
-    delete settings.stripePublishableKey;
-    delete settings.stripeWebhookSecret;
+    settings.stripeAccountId = accountId;
+
+    // Check if merchant card_payments capability is active
+    const cardPayments = account.configuration?.merchant?.capabilities?.card_payments;
+    if (cardPayments?.status === 'active') {
+      settings.stripeEnabled = true;
+      settings.stripeOnboardingComplete = true;
+    } else {
+      // Onboarding may still be in review - webhook will enable when ready
+      settings.stripeOnboardingComplete = false;
+    }
 
     await supabase
       .from('businesses')
       .update({ settings })
       .eq('id', businessId);
 
-    return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=success`);
+    const result = settings.stripeEnabled ? 'success' : 'pending';
+    return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=${result}`);
   } catch (e) {
-    console.error('Stripe Connect callback error:', e);
+    console.error('Stripe connect callback error:', e);
     return redirect(`${siteUrl}/admin?tab=settings&section=Integrations&stripe=error`);
   }
 }
