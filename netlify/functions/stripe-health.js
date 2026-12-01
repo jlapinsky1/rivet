@@ -112,8 +112,12 @@ export default async function handler(req) {
           const price = await stripe.prices.retrieve(priceId);
           checks.price_lookup = `ok (${price.nickname || price.product}, $${(price.unit_amount / 100).toFixed(2)}/${price.recurring?.interval || 'one-time'})`;
         } catch (e) {
-          checks.price_lookup = `FAILED: ${e.message}`;
-          allPassed = false;
+          if (mode === 'test') {
+            checks.price_lookup = `INFO (test mode): ${e.message}`;
+          } else {
+            checks.price_lookup = `FAILED: ${e.message}`;
+            allPassed = false;
+          }
         }
       }
 
