@@ -107,11 +107,12 @@ export default async function handler(req) {
         .eq('id', businessId);
     }
 
-    // Verify existing account is accessible with current key (catches test/live mismatch)
+    // Verify existing account is accessible with current key (catches test/live mismatch).
+    // Accounts created via /v2/core/accounts may not always validate through v1 retrieve,
+    // so we check both APIs before deciding the account is stale.
     if (accountId) {
-      try {
-        await stripe.accounts.retrieve(accountId);
-      } catch {
+      const exists = await verifyConnectedAccountExists({ stripe, secretKey, accountId });
+      if (!exists) {
         // Account from different mode - clear it
         accountId = null;
         delete settings.stripeAccountId;
@@ -268,6 +269,30 @@ function buildAccountConfiguration() {
     configuration.customer = {};
   }
   return configuration;
+}
+
+async function verifyConnectedAccountExists({ stripe, secretKey, accountId }) {
+  // 1) Check Accounts v2 API first (new integrations path)
+  try {
+    const v2Res = await fetch(`https://api.stripe.com/v2/core/accounts/${encodeURIComponent(accountId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Stripe-Version': '2026-11-18.endive',
+      },
+    });
+    if (v2Res.ok) return true;
+  } catch {
+    // Continue to v1 fallback check.
+  }
+
+  // 2) Fallback to v1 retrieve for older accounts
+  try {
+    await stripe.accounts.retrieve(accountId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function createAccountOnboardingLink(stripe, { accountId, siteUrl, businessId }) {
