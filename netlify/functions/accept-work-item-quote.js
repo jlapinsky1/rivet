@@ -119,11 +119,13 @@ export default async function handler(req) {
       }
     }
 
-    // Create new PaymentIntent
+    // Create new PaymentIntent with 1% Rivet platform fee
+    const applicationFee = Math.max(1, Math.round(depositCents * 0.01)); // 1% of payment, minimum 1 cent
     const paymentIntent = await stripe.paymentIntents.create({
       amount: depositCents,
       currency: 'usd',
       customer: customerId,
+      application_fee_amount: applicationFee,
       description: `Deposit for: ${item.title}`,
       metadata: {
         work_item_id: String(item.id),
