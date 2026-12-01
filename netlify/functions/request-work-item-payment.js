@@ -24,7 +24,7 @@ export default async function handler(req) {
 
     const { data: item, error: itemErr } = await supabase
       .from('work_items')
-      .select('id, business_id, title, customer_name, email, quoted_price, price, op_status, stripe_customer_id')
+      .select('id, business_id, title, customer_name, email, quoted_price, price, op_status, stripe_customer_id, deposit_amount, deposit_confirmed_at')
       .eq('id', workItemId)
       .eq('business_id', businessId)
       .single();
@@ -44,11 +44,18 @@ export default async function handler(req) {
       return errorResponse('Stripe Connect is not enabled for this business', 409);
     }
 
-    const numericAmount = Number(amount ?? item.quoted_price ?? item.price);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      return errorResponse('A valid positive amount is required', 422);
+    const totalCents = Math.round(Number(item.quoted_price ?? item.price) * 100);
+    const depositCents = item.deposit_confirmed_at
+      ? Math.round(Number(item.deposit_amount || 0) * 100)
+      : 0;
+    let amountCents = depositCents > 0
+      ? totalCents - depositCents
+      : Math.round(Number(amount ?? item.quoted_price ?? item.price) * 100);
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+      return errorResponse(depositCents > 0
+        ? 'Nothing left to invoice. The deposit covers this job.'
+        : 'A valid positive amount is required', 422);
     }
-    const amountCents = Math.round(numericAmount * 100);
     const applicationFee = Math.max(1, Math.round(amountCents * 0.01));
 
     const { secretKey } = getStripeMode();
@@ -88,8 +95,10 @@ export default async function handler(req) {
             currency: 'usd',
             unit_amount: amountCents,
             product_data: {
-              name: item.title || 'Service payment',
-              description: `Payment for ${biz?.name || 'your service contractor'}`,
+              name: depositCents > 0 ? `${item.title || 'Service'} — remaining balance` : (item.title || 'Service payment'),
+              description: depositCents > 0
+                ? `Remaining balance after your deposit. ${biz?.name || 'Your contractor'}`
+                : `Payment for ${biz?.name || 'your service contractor'}`,
             },
           },
         },
@@ -140,7 +149,7 @@ export default async function handler(req) {
               <h1 style="font-size:22px;margin:0 0 10px;">Payment request</h1>
               <p style="font-size:15px;line-height:1.6;color:#374151;margin:0 0 16px;">Hi ${firstName}, your payment link is ready for <strong>${item.title}</strong>.</p>
               <div style="background:#f3f4f6;border-radius:10px;padding:14px 16px;margin:0 0 18px;">
-                <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;">Amount due</div>
+                <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280;">${depositCents > 0 ? 'Remaining balance' : 'Amount due'}</div>
                 <div style="font-size:30px;font-weight:800;color:#111827;">${paymentFormatted}</div>
               </div>
               <p style="margin:0 0 18px;">

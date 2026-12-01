@@ -313,10 +313,12 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       const amount = Number(price || item.price);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid payment amount');
       const result = await repo.requestWorkItemPayment(item.id, amount);
+      const sentAmount = Number.isFinite(result?.amountCents) ? result.amountCents / 100 : null;
+      const amountLabel = sentAmount != null ? `$${sentAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '';
       setActionSuccess(
         result?.emailSent
-          ? 'Payment link sent to customer.'
-          : 'Payment link created. Copy and send it manually if email delivery is disabled.'
+          ? `Payment link sent${amountLabel ? ` for ${amountLabel}` : ''}.`
+          : `Payment link created${amountLabel ? ` for ${amountLabel}` : ''}. Copy and send it manually if email delivery is disabled.`
       );
       if (result?.checkoutUrl) {
         await navigator.clipboard.writeText(result.checkoutUrl).catch(() => {});
@@ -398,6 +400,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const isCommercial = item.source === 'commercial_work_order';
   const canTakeDecisionActions = item.opStatus === 'needs_review';
   const canOperateJob = ['approved', 'scheduled', 'in_progress'].includes(item.opStatus);
+  const balanceDue = item.depositConfirmedAt && item.depositAmount
+    ? Math.round(((item.quotedPrice ?? item.price) - item.depositAmount) * 100) / 100
+    : null;
   // If agent says scope is ready OR owner manually overrides, make the job quotable in UI
   // (recommendation remains 'review' in DB for analysis/training).
   const effectiveRec = ((scopeAnalysis ?? item.scopeAnalysis)?.readyToQuote || reviewOverride)
@@ -976,7 +981,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 ? 'Invoice Paid'
                 : paymentLoading
                   ? 'Sending...'
-                  : 'Send Invoice'} <ArrowRight size={17} />
+                  : balanceDue != null && balanceDue > 0
+                    ? `Send $${balanceDue.toLocaleString()}`
+                    : 'Send Invoice'} <ArrowRight size={17} />
             </button>
             <button className="btn-primary-cta take" onClick={() => setShowCloseOut(true)}>
               Mark Complete <ArrowRight size={17} />

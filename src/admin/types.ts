@@ -109,6 +109,9 @@ export type WorkItem = {
   confidence: number;
   description: string;
   price: number;
+  quotedPrice?: number;
+  depositAmount?: number;
+  depositConfirmedAt?: string;
   costs: number;
   costBreakdown: EstimateLine[];
   reasons: ReasonItem[];
