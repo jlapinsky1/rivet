@@ -197,6 +197,5 @@ export default async function handler(req) {
 }
 
 export const config = {
-  path: '/api/stripe-monthly-reconcile',
   schedule: '0 6 1 * *', // 1st of every month at 6 AM UTC
 };
