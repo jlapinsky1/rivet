@@ -53,10 +53,10 @@ export async function verifyBusinessMember(req, { businessId: explicitBusinessId
   if (error || !user) return null;
 
   // Resolve business_id: explicit param > header
-  const resolvedBusinessId = explicitBusinessId
+  const requestedBusinessId = explicitBusinessId
     || req.headers.get('x-business-id');
 
-  if (!resolvedBusinessId) {
+  if (!requestedBusinessId) {
     // No business_id provided - auto-select if user has exactly one business
     const { data: memberships, error: memErr } = await supabase
       .from('business_memberships')
@@ -71,15 +71,32 @@ export async function verifyBusinessMember(req, { businessId: explicitBusinessId
     return null;
   }
 
-  // Validate membership for the specified business
-  const { count, error: memErr } = await supabase
+  // Validate membership for the specified business.
+  // Use row lookup instead of count/head because count can be null in some edge responses.
+  const { data: membership, error: memErr } = await supabase
     .from('business_memberships')
-    .select('id', { count: 'exact', head: true })
+    .select('business_id')
     .eq('user_id', user.id)
-    .eq('business_id', resolvedBusinessId);
+    .eq('business_id', requestedBusinessId)
+    .limit(1)
+    .maybeSingle();
 
-  if (memErr || count === 0) return null;
-  return { user, businessId: resolvedBusinessId };
+  if (!memErr && membership) {
+    return { user, businessId: membership.business_id };
+  }
+
+  // If the selected business header is stale, but user has exactly one membership,
+  // fall back to that single business to avoid false 401s.
+  const { data: memberships, error: listErr } = await supabase
+    .from('business_memberships')
+    .select('business_id')
+    .eq('user_id', user.id);
+
+  if (memErr || listErr || !memberships?.length) return null;
+  if (memberships.length === 1) {
+    return { user, businessId: memberships[0].business_id };
+  }
+  return null;
 }
 
 /**
