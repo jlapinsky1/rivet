@@ -218,7 +218,11 @@ async function resolveUserFromToken(supabase, token) {
 }
 
 async function createConnectedAccount({ stripe, secretKey, businessId, mode, email, country }) {
-  const idempotencyKey = `stripe-connect-start-${businessId}-${mode}`;
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  const normalizedCountry = (country || 'US').trim().toUpperCase();
+  const keyBase = `stripe-connect-start-${businessId}-${mode}-${normalizedCountry}-${normalizedEmail}`;
+  const v2IdempotencyKey = `${keyBase}-v2a`;
+  const v1IdempotencyKey = `${keyBase}-v1a`;
 
   try {
     const res = await fetch('https://api.stripe.com/v2/core/accounts', {
@@ -227,7 +231,7 @@ async function createConnectedAccount({ stripe, secretKey, businessId, mode, ema
         Authorization: `Bearer ${secretKey}`,
         'Stripe-Version': '2026-11-18.endive',
         'Content-Type': 'application/json',
-        'Idempotency-Key': idempotencyKey,
+        'Idempotency-Key': v2IdempotencyKey,
       },
       body: JSON.stringify({
         contact_email: email,
@@ -260,7 +264,7 @@ async function createConnectedAccount({ stripe, secretKey, businessId, mode, ema
       email,
       country,
     }, {
-      idempotencyKey,
+      idempotencyKey: v1IdempotencyKey,
     });
     return account.id;
   }
