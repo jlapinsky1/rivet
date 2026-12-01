@@ -326,11 +326,11 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
       const action: OwnerAction = price !== item.price ? 'approved_adjusted' : 'approved';
       await recordOwnerDecision(action, price, price, reasonCode);
 
-      setActionSuccess(isCommercial ? 'Work order accepted' : 'Quote created and sent');
+      setActionSuccess(isCommercial ? 'Work order accepted' : 'Quote sent! Check your email to see what the customer received.');
+      onActionComplete?.();
       setTimeout(() => {
         onClose();
-        onActionComplete?.();
-      }, 1200);
+      }, 3000);
     } catch (err: any) {
       setActionError(err.message || 'Action failed');
     } finally {
