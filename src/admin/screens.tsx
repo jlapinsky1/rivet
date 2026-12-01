@@ -90,9 +90,9 @@ export function WorkScreen({ onOpenItem }: { onOpenItem: (item: WorkItem) => voi
   const [sourceFilter, setSourceFilter] = useState<string>('All');
   const [recFilter, setRecFilter] = useState<string>('All');
 
-  const filters = ['All', 'Needs Review', 'Quoted', 'Scheduled', 'In Progress', 'Completed'];
+  const filters = ['All', 'Needs Review', 'Quoted', 'Approved', 'Scheduled', 'In Progress', 'Completed'];
   const statusMap: Record<string, OperationalStatus | null> = {
-    'All': null, 'Needs Review': 'needs_review', 'Quoted': 'quoted', 'Scheduled': 'scheduled', 'In Progress': 'in_progress', 'Completed': 'completed',
+    'All': null, 'Needs Review': 'needs_review', 'Quoted': 'quoted', 'Approved': 'approved', 'Scheduled': 'scheduled', 'In Progress': 'in_progress', 'Completed': 'completed',
   };
 
   const filtered = workItems.filter((item) => {
@@ -386,7 +386,7 @@ export function SettingsScreen({
   // are excluded from the nav entirely so contractors don't see empty pages.
   const BUILT_SECTIONS = new Set([
     'Business', 'Profitability Planner', 'Pricing & Costs',
-    'Quote Form', 'Service Area', 'Decision Lab',
+    'Quote Form', 'Service Area', 'Integrations', 'Decision Lab',
   ]);
   const visibleNav = useMemo(
     () => settingsNav.filter(s => BUILT_SECTIONS.has(s) && (s !== 'Decision Lab' || labEnabled)),
