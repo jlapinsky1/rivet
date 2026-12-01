@@ -39,28 +39,9 @@ export default defineConfig({
         // Reload open home-screen windows when a new worker activates.
         // The file lives in public/ and is fetched when the worker installs.
         importScripts: ['sw-reload.js'],
-        // Don't let the service worker intercept auth-sensitive routes
-        navigateFallbackDenylist: [/^\/login/],
-        runtimeCaching: [
-          {
-            // Let Stripe Connect calls bypass SW entirely (slow external API)
-            urlPattern: /\/api\/stripe-/,
-            handler: 'NetworkOnly',
-          },
-          {
-            // NetworkFirst for other Netlify Function API calls
-            urlPattern: /\/api\//,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
-              },
-              networkTimeoutSeconds: 10,
-            },
-          },
-        ],
+        // Don't let the service worker intercept auth-sensitive or API routes
+        navigateFallbackDenylist: [/^\/login/, /^\/api\//],
+        // No runtimeCaching for API calls - SW strips auth headers on re-fetch
         // Never cache Supabase auth requests
         navigateFallback: null,
       },
