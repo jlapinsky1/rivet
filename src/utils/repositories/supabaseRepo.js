@@ -284,6 +284,13 @@ const supabaseRepo = {
     });
   },
 
+  async recordWorkItemActuals(workItemId, businessId, actuals) {
+    return adminFetch('/api/record-job-actuals', {
+      method: 'POST',
+      body: JSON.stringify({ workItemId, businessId, ...actuals }),
+    });
+  },
+
   async stripeConnectStart() {
     return adminFetch('/api/stripe-connect-start', { method: 'POST' });
   },

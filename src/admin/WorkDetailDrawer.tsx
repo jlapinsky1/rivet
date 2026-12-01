@@ -225,24 +225,16 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     setCloseOutLoading(true);
     setCloseOutError(null);
     try {
-      const res = await fetch('/api/record-job-actuals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workItemId: item.id,
-          businessId,
-          actualLaborHours: hours,
-          actualMaterialCost: closeOutMaterials ? parseFloat(closeOutMaterials) : undefined,
-          finalRevenue: closeOutRevenue ? parseFloat(closeOutRevenue) : undefined,
-          notes: closeOutNotes || undefined,
-        }),
+      const repo = await getRepo();
+      await repo.recordWorkItemActuals(item.id, businessId, {
+        actualLaborHours: hours,
+        actualMaterialCost: closeOutMaterials ? parseFloat(closeOutMaterials) : undefined,
+        finalRevenue: closeOutRevenue ? parseFloat(closeOutRevenue) : undefined,
+        notes: closeOutNotes || undefined,
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${res.status}`);
-      }
-      onClose();
+      await refresh();
       onActionComplete?.();
+      onClose();
     } catch (err: any) {
       setCloseOutError(err.message || 'Close-out failed');
     } finally {
@@ -851,70 +843,6 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </div>
           )}
 
-          {/* ── Close-out form — shown for jobs that are past the quote stage ── */}
-          {['approved', 'scheduled', 'in_progress'].includes(item.opStatus) && (
-            <div className="detail-section closeout-section">
-              <div className="section-heading">
-                <h3>Close out job</h3>
-                <span>Records actuals so estimates improve</span>
-              </div>
-              {!showCloseOut ? (
-                <button className="closeout-trigger-btn" onClick={() => setShowCloseOut(true)}>
-                  Mark job complete &amp; record actuals
-                </button>
-              ) : (
-                <div className="closeout-form">
-                  <p className="closeout-why">
-                    Actual hours are the most important signal for the estimation engine.
-                    Every job you close out makes future estimates more accurate.
-                  </p>
-                  <label>
-                    Hours actually worked <span className="req">*</span>
-                    <input
-                      type="number"
-                      step="0.25"
-                      min="0.25"
-                      placeholder="e.g. 3.5"
-                      value={closeOutHours}
-                      onChange={e => setCloseOutHours(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Materials cost (actual $)
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      placeholder={`estimated $${item.costs}`}
-                      value={closeOutMaterials}
-                      onChange={e => setCloseOutMaterials(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Final amount charged ($)
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      value={closeOutRevenue}
-                      onChange={e => setCloseOutRevenue(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Notes (optional)
-                    <textarea
-                      rows={2}
-                      placeholder="Anything unusual that affected time or cost…"
-                      value={closeOutNotes}
-                      onChange={e => setCloseOutNotes(e.target.value)}
-                    />
-                  </label>
-                  {closeOutError && <p className="closeout-error">{closeOutError}</p>}
-                </div>
-              )}
-            </div>
-          )}
-
           {canOperateJob && showScheduleForm && (
             <div className="detail-section">
               <div className="section-heading"><h3>{item.opStatus === 'scheduled' ? 'Reschedule job' : 'Schedule job'}</h3></div>
@@ -976,17 +904,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         )}
 
-        {/* Close-out action buttons — replace normal actions for in-progress jobs */}
-        {showCloseOut ? (
-          <div className="drawer-actions">
-            <button className="btn-secondary" onClick={() => setShowCloseOut(false)} disabled={closeOutLoading}>
-              Cancel
-            </button>
-            <button className="btn-primary-cta take" onClick={executeCloseOut} disabled={closeOutLoading || !closeOutHours}>
-              {closeOutLoading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Complete job &amp; save<ArrowRight size={17} /></>}
-            </button>
-          </div>
-        ) : canOperateJob ? (
+        {canOperateJob ? (
           <div className="drawer-actions triple">
             <button
               className="btn-secondary"
@@ -1062,6 +980,70 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         )}
       </aside>
+      {showCloseOut && (
+        <div className="complete-modal-backdrop" onMouseDown={() => !closeOutLoading && setShowCloseOut(false)}>
+          <div className="complete-modal" onMouseDown={e => e.stopPropagation()} role="dialog" aria-labelledby="complete-job-title">
+            <div className="complete-modal-header">
+              <h2 id="complete-job-title">Complete job</h2>
+              <button className="drawer-close" type="button" onClick={() => setShowCloseOut(false)} aria-label="Close" disabled={closeOutLoading}>
+                <X size={20} />
+              </button>
+            </div>
+            <p className="complete-modal-lead">Add what actually happened. Saving this marks the job completed.</p>
+            <label>
+              Hours worked
+              <input
+                type="number"
+                step="0.25"
+                min="0.25"
+                placeholder="3.5"
+                value={closeOutHours}
+                onChange={e => setCloseOutHours(e.target.value)}
+                autoFocus
+              />
+            </label>
+            <label>
+              Materials cost
+              <input
+                type="number"
+                step="1"
+                min="0"
+                placeholder={String(item.costs || 0)}
+                value={closeOutMaterials}
+                onChange={e => setCloseOutMaterials(e.target.value)}
+              />
+            </label>
+            <label>
+              Amount charged
+              <input
+                type="number"
+                step="1"
+                min="0"
+                value={closeOutRevenue}
+                onChange={e => setCloseOutRevenue(e.target.value)}
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                rows={4}
+                placeholder="Anything unusual about the job"
+                value={closeOutNotes}
+                onChange={e => setCloseOutNotes(e.target.value)}
+              />
+            </label>
+            {closeOutError && <p className="closeout-error">{closeOutError}</p>}
+            <div className="complete-modal-actions">
+              <button className="btn-secondary" type="button" onClick={() => setShowCloseOut(false)} disabled={closeOutLoading}>
+                Cancel
+              </button>
+              <button className="btn-primary-cta take" type="button" onClick={executeCloseOut} disabled={closeOutLoading || !closeOutHours}>
+                {closeOutLoading ? <><Loader2 size={17} className="spin" /> Saving...</> : <>Complete job <ArrowRight size={17} /></>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
