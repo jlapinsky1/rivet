@@ -395,7 +395,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const priceStatus = price >= item.price ? 'take' : price >= item.price * 0.82 ? 'review' : 'pass';
   const priceMessage = priceStatus === 'take' ? 'Recommended price for this job.' : priceStatus === 'review' ? 'Below your target earnings rate.' : 'We recommend passing at this price.';
   const isCommercial = item.source === 'commercial_work_order';
-  const canTakeDecisionActions = item.opStatus === 'needs_review' || item.opStatus === 'quoted';
+  const canTakeDecisionActions = item.opStatus === 'needs_review';
   const canOperateJob = ['approved', 'scheduled', 'in_progress'].includes(item.opStatus);
   // If agent says scope is ready OR owner manually overrides, make the job quotable in UI
   // (recommendation remains 'review' in DB for analysis/training).
@@ -590,7 +590,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
 
           {/* Quotable job: evaluation card */}
-          {effectiveRec !== 'review' && (
+          {canTakeDecisionActions && effectiveRec !== 'review' && (
             <div className="detail-section quote-eval">
               <div className="eval-header">
                 <span className="eval-eyebrow">Quote Evaluation</span>
@@ -982,6 +982,10 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             <button className="btn-primary-cta take" onClick={() => setShowCloseOut(true)}>
               Mark Complete <ArrowRight size={17} />
             </button>
+          </div>
+        ) : item.opStatus === 'quoted' ? (
+          <div className="drawer-actions quoted-waiting">
+            <p>Estimate sent. Waiting on the customer.</p>
           </div>
         ) : !canTakeDecisionActions ? (
           <div className="drawer-actions">

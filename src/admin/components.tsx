@@ -78,7 +78,7 @@ export function SourceTag({ source }: { source: WorkSource }) {
 }
 
 export function shouldShowRecommendationPill(item: WorkItem) {
-  return item.opStatus === 'needs_review' || item.opStatus === 'quoted';
+  return item.opStatus === 'needs_review';
 }
 
 export function MetricCard({ value, label, detail, icon: Icon, accent, progress }: { value: string; label: string; detail: string; icon: typeof Zap; accent?: boolean; progress?: number }) {
