@@ -18,7 +18,10 @@ export default async function handler(req) {
     if (!authHeader?.startsWith('Bearer ')) {
       return errorResponse('Unauthorized: missing Bearer token', 401);
     }
-    const token = authHeader.slice(7);
+    const token = authHeader.slice(7).trim();
+    if (!token || token === 'undefined' || token === 'null') {
+      return errorResponse('Unauthorized: empty bearer token', 401);
+    }
     const requestedBusinessId = (req.headers.get('x-business-id') || '').trim();
     const supabase = getServiceClient();
 
