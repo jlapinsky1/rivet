@@ -19,6 +19,12 @@ export default async function handler(req) {
   // 0. Report active mode
   const { secretKey: sk, publishableKey: pk, mode } = getStripeMode();
   checks.stripe_mode = mode;
+  checks.secret_key_source = mode === 'test'
+    ? (process.env.STRIPE_SECRET_KEY_TEST ? 'STRIPE_SECRET_KEY_TEST' : (process.env.STRIPE_SECRET_KEY ? 'STRIPE_SECRET_KEY (fallback)' : 'missing'))
+    : (process.env.STRIPE_SECRET_KEY_LIVE ? 'STRIPE_SECRET_KEY_LIVE' : (process.env.STRIPE_SECRET_KEY ? 'STRIPE_SECRET_KEY (fallback)' : 'missing'));
+  checks.publishable_key_source = mode === 'test'
+    ? (process.env.STRIPE_PUBLISHABLE_KEY_TEST ? 'STRIPE_PUBLISHABLE_KEY_TEST' : (process.env.STRIPE_PUBLISHABLE_KEY ? 'STRIPE_PUBLISHABLE_KEY (fallback)' : 'missing'))
+    : (process.env.STRIPE_PUBLISHABLE_KEY_LIVE ? 'STRIPE_PUBLISHABLE_KEY_LIVE' : (process.env.STRIPE_PUBLISHABLE_KEY ? 'STRIPE_PUBLISHABLE_KEY (fallback)' : 'missing'));
 
   // 1. Check active keys exist
   checks.secret_key = sk ? 'ok' : 'MISSING';
@@ -55,6 +61,26 @@ export default async function handler(req) {
   if (pk && !pk.startsWith('pk_')) {
     checks.publishable_key = 'INVALID PREFIX (expected pk_)';
     allPassed = false;
+  }
+
+  if (mode === 'test') {
+    if (sk && !sk.includes('_test_')) {
+      checks.mode_secret_alignment = 'FAILED: STRIPE_MODE=test but secret key is not test';
+      allPassed = false;
+    }
+    if (pk && !pk.includes('_test_')) {
+      checks.mode_publishable_alignment = 'FAILED: STRIPE_MODE=test but publishable key is not test';
+      allPassed = false;
+    }
+  } else if (mode === 'live') {
+    if (sk && !sk.includes('_live_') && !sk.startsWith('rk_live_')) {
+      checks.mode_secret_alignment = 'FAILED: STRIPE_MODE=live but secret key is not live';
+      allPassed = false;
+    }
+    if (pk && !pk.includes('_live_')) {
+      checks.mode_publishable_alignment = 'FAILED: STRIPE_MODE=live but publishable key is not live';
+      allPassed = false;
+    }
   }
 
   // 3. Check key environment matches mode

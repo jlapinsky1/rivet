@@ -19,6 +19,12 @@ export default async function handler(req) {
 
     const { secretKey, mode } = getStripeMode();
     if (!secretKey) return errorResponse('Stripe not configured', 500);
+    if (mode === 'test' && !secretKey.includes('_test_')) {
+      return errorResponse('STRIPE_MODE is test but active secret key is not a test key. Set STRIPE_SECRET_KEY_TEST.', 500);
+    }
+    if (mode === 'live' && !secretKey.includes('_live_') && !secretKey.startsWith('rk_live_')) {
+      return errorResponse('STRIPE_MODE is live but active secret key is not a live key. Check Stripe env vars.', 500);
+    }
 
     const Stripe = (await import('stripe')).default;
     const stripe = new Stripe(secretKey);
@@ -30,9 +36,25 @@ export default async function handler(req) {
       .eq('id', member.businessId)
       .single();
 
-    const settings = biz?.settings || {};
+    const settings = biz?.settings && typeof biz.settings === 'object' && !Array.isArray(biz.settings)
+      ? { ...biz.settings }
+      : {};
     let accountId = settings.stripeAccountId;
     const siteUrl = process.env.URL || process.env.SITE_URL || 'http://localhost:8888';
+    const accountMode = settings.stripeMode;
+
+    // Clear stale account immediately if saved mode differs from current mode.
+    if (accountId && accountMode && accountMode !== mode) {
+      accountId = null;
+      delete settings.stripeAccountId;
+      delete settings.stripeEnabled;
+      delete settings.stripeOnboardingComplete;
+      settings.stripeMode = mode;
+      await supabase
+        .from('businesses')
+        .update({ settings })
+        .eq('id', member.businessId);
+    }
 
     // Verify existing account is accessible with current key (catches test/live mismatch)
     if (accountId) {
@@ -52,6 +74,8 @@ export default async function handler(req) {
       const account = await stripe.accounts.create({
         type: 'standard',
         email: settings.email || member.user.email,
+      }, {
+        idempotencyKey: `stripe-connect-start-${member.businessId}-${mode}`,
       });
 
       accountId = account.id;
@@ -77,7 +101,14 @@ export default async function handler(req) {
     return jsonResponse({ url: accountLink.url });
   } catch (err) {
     console.error('stripe-connect-start error:', err);
-    return errorResponse(err.message || 'Internal error', 500);
+    const details = {
+      message: err?.message || 'Internal error',
+      code: err?.code || null,
+      type: err?.type || null,
+      param: err?.param || null,
+      requestId: err?.requestId || null,
+    };
+    return jsonResponse({ error: details.message, details }, 500);
   }
 }
 
