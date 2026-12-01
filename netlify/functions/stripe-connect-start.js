@@ -17,7 +17,7 @@ export default async function handler(req) {
     const member = await verifyBusinessMember(req);
     if (!member) return errorResponse('Unauthorized', 401);
 
-    const { secretKey } = getStripeMode();
+    const { secretKey, mode } = getStripeMode();
     if (!secretKey) return errorResponse('Stripe not configured', 500);
 
     const Stripe = (await import('stripe')).default;
@@ -33,6 +33,19 @@ export default async function handler(req) {
     const settings = biz?.settings || {};
     let accountId = settings.stripeAccountId;
     const siteUrl = process.env.URL || process.env.SITE_URL || 'http://localhost:8888';
+
+    // Verify existing account is accessible with current key (catches test/live mismatch)
+    if (accountId) {
+      try {
+        await stripe.accounts.retrieve(accountId);
+      } catch {
+        // Account from different mode - clear it
+        accountId = null;
+        delete settings.stripeAccountId;
+        delete settings.stripeEnabled;
+        delete settings.stripeOnboardingComplete;
+      }
+    }
 
     // Create a new connected account if one doesn't exist
     if (!accountId) {
@@ -53,6 +66,7 @@ export default async function handler(req) {
       // Save account ID immediately
       settings.stripeAccountId = accountId;
       settings.stripeEnabled = false;
+      settings.stripeMode = mode;
       await supabase
         .from('businesses')
         .update({ settings })
