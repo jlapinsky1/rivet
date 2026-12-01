@@ -84,10 +84,11 @@ src/pages/WorkItemQuote.css   — Quote page styles (Rivet green branding)
 netlify/functions/send-work-item-quote.js    — Unified quote sending (UI + agent), dual auth
 netlify/functions/get-work-item-quote.js     — Customer-safe quote DTO lookup by token
 netlify/functions/accept-work-item-quote.js  — Accept quote (plain or Stripe deposit with 1% fee)
-netlify/functions/stripe-connect-start.js    — Create Accounts v2 account + onboarding link
+netlify/functions/stripe-connect-start.js    — Create standard connected account + onboarding link
 netlify/functions/stripe-connect-callback.js — Return URL after Stripe onboarding
-netlify/functions/stripe-connect-webhook.js  — Platform webhook (account, deposit, subscription events)
-netlify/functions/stripe-connect-disconnect.js — Cancel subscription + disconnect
+netlify/functions/stripe-connect-webhook.js  — Platform webhook (account.updated, deposit, invoice events)
+netlify/functions/stripe-connect-disconnect.js — Remove Stripe link from business
+netlify/functions/stripe-monthly-reconcile.js — Scheduled 1st-of-month: enforce $99 min (invoice difference if 1% fees < $99)
 public/embed.js               — Drop-in embeddable quote form (inline + popup modes)
 src/pages/VerticalQuoteForm.jsx — Quote request form (embed-aware via ?embed=1)
 src/pages/HostedQuoteForm.jsx  — Route wrapper for /request/:slug

@@ -26,7 +26,7 @@ A multi-tenant SaaS platform for service businesses — residential booking flow
 | Blob storage | Netlify Blobs (service area config) |
 | File storage | Supabase Storage (booking photos, private bucket) |
 | Auth | Supabase Auth (JWT) |
-| Payments | Stripe Connect (Accounts v2) — deposits, subscriptions, platform fees |
+| Payments | Stripe Connect (standard accounts) — deposits, 1% platform fee, $99/month minimum |
 | Photo analysis | Anthropic Claude API |
 | Email | Resend |
 | SEO | `react-snap` prerender (postbuild), `sitemap.xml`, `robots.txt` |
@@ -267,27 +267,34 @@ Returns 404 (not 403) when disabled — does not reveal its existence. Secret co
 
 ---
 
-## Stripe Connect (Accounts v2)
+## Stripe Connect
 
-Rivet uses Stripe Connect with the Accounts v2 API to handle payments. Each contractor's Stripe account is a **connected account** with dual roles: merchant (accepts customer payments) and customer (charged platform subscription).
+Rivet uses Stripe Connect with standard connected accounts. Each contractor connects their own Stripe account via the Integrations settings page. No Stripe keys are stored in the database.
 
-### Billing model
+### How billing works end-to-end
 
-- **1% platform fee** on every customer payment via `application_fee_amount`
-- **$99/month minimum** — whichever is higher (1% fees or $99)
-- Subscription charged from the connected account's Stripe balance (earnings)
-- Product: `prod_VjJcSVvUUqYoy5` / Price: `price_1Uhqyp4u44EU974kfAIjnLMG`
+1. **Per transaction:** Every customer payment takes 1% via `application_fee_amount` automatically. That money goes straight to the Rivet platform Stripe balance.
+
+2. **Monthly reconciliation** (`stripe-monthly-reconcile.js`): Runs the 1st of every month at 6 AM UTC. For each connected contractor:
+   - Tallies their 1% application fees from the previous month
+   - If fees >= $99: nothing extra, they've already paid enough
+   - If fees < $99: creates a Stripe Invoice for the difference (e.g., if they paid $30 in fees, the invoice is $69)
+   - Stripe emails the invoice automatically with a 7-day due date
+
+3. **Manual trigger:** `POST /api/stripe-monthly-reconcile` with `Authorization: Bearer <INTERNAL_SERVICE_KEY>` and body `{ "month": "2026-11" }`.
+
+**Net effect:** Each contractor pays max($99/month, 1% of their volume). Stripe processing fees (2.9% + 30c) are separate and can be passed through to customers via the CC fee markup setting.
 
 ### Connect flow
 
 ```
 Contractor clicks "Connect with Stripe" (Integrations settings)
-  → stripe-connect-start.js creates Accounts v2 account (POST /v2/core/accounts)
+  → stripe-connect-start.js creates standard connected account
   → Creates account link → redirects to Stripe-hosted onboarding
   → Contractor completes KYC, bank details on Stripe
   → Redirected back to stripe-connect-callback.js
-  → Webhook (account.updated) fires when card_payments capability activates
-  → stripe-connect-webhook.js enables payments + creates $99/month subscription
+  → Webhook (account.updated) fires when charges_enabled + details_submitted
+  → stripe-connect-webhook.js enables payments + creates platform Customer for invoicing
 ```
 
 ### Quote acceptance + deposit flow
@@ -303,16 +310,20 @@ Customer receives quote email → clicks link → /quote/w/:token
       Webhook (payment_intent.succeeded) confirms deposit + approves job
 ```
 
+### CC fee markup
+
+Contractors can enable CC fee markup in Integrations settings. When enabled, `send-work-item-quote.js` adds the configured percentage (default 3%) to the customer-facing price. The contractor's internal price stays unchanged. This covers Stripe's 2.9% + 30c processing fee so the contractor's margin stays clean.
+
 ### What's stored in the database
 
-Only `stripeAccountId` (`acct_xxx`) in `businesses.settings` JSONB. No secret keys, publishable keys, or webhook secrets are stored per-business. All Stripe API calls use the platform's secret key with `{ stripeAccount }` parameter.
+`businesses.settings` JSONB stores: `stripeAccountId` (`acct_xxx`), `stripeEnabled`, `platformCustomerId` (`cus_xxx`, for monthly invoicing), `ccFeeMarkupEnabled`, `ccFeeMarkupPercent`. No secret keys or webhook secrets are stored per-business. All Stripe API calls use the platform's restricted key with `{ stripeAccount }` parameter.
 
 ### Webhook endpoint
 
 `/api/stripe-connect-webhook` handles all Stripe events:
-- `account.updated` — enable payments after onboarding, create subscription
+- `account.updated` — enable payments after onboarding, create platform Customer
 - `payment_intent.succeeded` — confirm customer deposits on work items
-- `invoice.payment_succeeded` — subscription payment confirmation
+- `invoice.payment_succeeded` — platform minimum fee invoice confirmation
 
 ---
 
