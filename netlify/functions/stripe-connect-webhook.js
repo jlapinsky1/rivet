@@ -4,12 +4,12 @@ import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabas
  * Platform-level Stripe webhook for Connect events.
  *
  * Handles:
- *   - v2.core.account.capability_status_updated
- *     → enables payments + creates the $99/month platform subscription
- *   - invoice.payment_succeeded
- *     → confirms subscription is active
+ *   - account.updated
+ *     → enables payments when onboarding completes, creates platform Customer
  *   - payment_intent.succeeded (connected account deposits)
  *     → marks work item deposit as confirmed
+ *   - invoice.payment_succeeded
+ *     → logs platform minimum fee invoice payments
  *
  * POST /api/stripe-connect-webhook
  */
@@ -34,9 +34,8 @@ export default async function handler(req) {
 
     const supabase = getServiceClient();
 
-    // --- Capability activated: enable payments + start subscription ---
-    if (event.type === 'v2.core.account.capability_status_updated'
-        || event.type === 'account.updated') {
+    // --- Account onboarding complete: enable payments ---
+    if (event.type === 'account.updated') {
       await handleAccountUpdated(event, supabase, secretKey);
       return jsonResponse({ received: true });
     }
@@ -47,9 +46,9 @@ export default async function handler(req) {
       return jsonResponse({ received: true });
     }
 
-    // --- Subscription invoice paid ---
+    // --- Platform minimum fee invoice paid ---
     if (event.type === 'invoice.payment_succeeded') {
-      console.log('Subscription invoice paid:', event.data?.object?.id);
+      console.log('Platform invoice paid:', event.data?.object?.id);
       return jsonResponse({ received: true });
     }
 
@@ -61,8 +60,8 @@ export default async function handler(req) {
 }
 
 /**
- * When a connected account's capabilities become active,
- * enable Stripe for the business and create the platform subscription.
+ * When a connected account's onboarding completes,
+ * enable Stripe for the business and create a platform Customer for invoicing.
  */
 async function handleAccountUpdated(event, supabase, secretKey) {
   // Extract account ID depending on event format
@@ -98,15 +97,22 @@ async function handleAccountUpdated(event, supabase, secretKey) {
   settings.stripeEnabled = true;
   settings.stripeOnboardingComplete = true;
 
-  // Create subscription if one doesn't exist yet
-  if (!settings.stripeSubscriptionId) {
+  // Create a platform Customer for this business (used for monthly minimum invoicing)
+  if (!settings.platformCustomerId) {
     try {
-      const sub = await createPlatformSubscription(stripe, accountId);
-      settings.stripeSubscriptionId = sub.id;
-      console.log(`Created subscription ${sub.id} for account ${accountId}`);
+      const customer = await stripe.customers.create({
+        email: settings.email || undefined,
+        name: biz?.name || 'Rivet Contractor',
+        metadata: {
+          business_id: biz.id,
+          stripe_account_id: accountId,
+        },
+      });
+      settings.platformCustomerId = customer.id;
+      console.log(`Created platform customer ${customer.id} for account ${accountId}`);
     } catch (e) {
-      console.error('Failed to create subscription:', e.message);
-      // Non-fatal: payments still work, subscription can be retried
+      console.error('Failed to create platform customer:', e.message);
+      // Non-fatal: reconciliation function will create it later
     }
   }
 
@@ -114,34 +120,6 @@ async function handleAccountUpdated(event, supabase, secretKey) {
     .from('businesses')
     .update({ settings })
     .eq('id', biz.id);
-}
-
-/**
- * Create the $99/month Rivet platform subscription.
- * Charged from the connected account's Stripe balance.
- */
-async function createPlatformSubscription(stripe, accountId) {
-  const priceId = process.env.STRIPE_PRICE_ID || 'price_1Uhqyp4u44EU974kfAIjnLMG';
-
-  // Create a SetupIntent to attach a stripe_balance payment method
-  const setupIntent = await stripe.setupIntents.create({
-    customer_account: accountId,
-    payment_method_data: { type: 'stripe_balance' },
-    confirm: true,
-    usage: 'off_session',
-  });
-
-  // Create the subscription
-  const subscription = await stripe.subscriptions.create({
-    customer_account: accountId,
-    default_payment_method: setupIntent.payment_method,
-    items: [{ price: priceId, quantity: 1 }],
-    payment_settings: {
-      payment_method_types: ['stripe_balance'],
-    },
-  });
-
-  return subscription;
 }
 
 /**

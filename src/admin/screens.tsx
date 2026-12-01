@@ -915,7 +915,7 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
         </div>
         {isConnected && (
           <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
-            Payments go directly to your Stripe account. Rivet takes a 1% platform fee on each transaction.
+            Payments go directly to your Stripe account. Rivet charges 1% per transaction with a $99/month minimum.
           </small>
         )}
         {isPending && (
@@ -926,6 +926,8 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
         {!isConnected && !isPending && (
           <small className="settings-hint" style={{ marginTop: 12, display: 'block' }}>
             Connect your Stripe account to collect deposits and accept card payments. You'll be redirected to Stripe to set up securely.
+            <br /><br />
+            <strong>Pricing:</strong> 1% platform fee per transaction, $99/month minimum. If your 1% fees exceed $99 in a month, there's no additional charge. Standard Stripe processing fees (2.9% + 30c) apply separately and can be passed through to customers.
           </small>
         )}
       </div>

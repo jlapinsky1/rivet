@@ -2,7 +2,7 @@ import { verifyBusinessMember, getServiceClient, jsonResponse, errorResponse } f
 
 /**
  * Disconnect Stripe Connect account from a business.
- * Cancels the platform subscription and removes the account link.
+ * Removes the account link. Platform customer is kept for final invoicing.
  *
  * POST /api/stripe-connect-disconnect
  */
@@ -21,24 +21,8 @@ export default async function handler(req) {
     .single();
 
   const settings = biz?.settings || {};
-  const accountId = settings.stripeAccountId;
-  const subscriptionId = settings.stripeSubscriptionId;
-
-  // Cancel subscription if one exists
-  const secretKey = process.env.STRIPE_SECRET_KEY;
-  if (secretKey && subscriptionId) {
-    try {
-      const Stripe = (await import('stripe')).default;
-      const stripe = new Stripe(secretKey);
-      await stripe.subscriptions.cancel(subscriptionId);
-    } catch (e) {
-      console.warn('Failed to cancel subscription (non-fatal):', e.message);
-    }
-  }
-
-  // Clean up settings
+  // Clean up settings (keep platformCustomerId for final invoice settlement)
   delete settings.stripeAccountId;
-  delete settings.stripeSubscriptionId;
   delete settings.stripeOnboardingComplete;
   settings.stripeEnabled = false;
 
