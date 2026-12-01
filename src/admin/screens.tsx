@@ -839,13 +839,21 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
 
   return (
     <div className="settings-section">
-      <h3>Payments</h3>
-      <p className="settings-description">Connect Stripe to collect deposits and accept card payments from customers.</p>
+      <div className="integrations-header">
+        <div>
+          <h3>Payments</h3>
+          <p className="settings-description">Collect deposits and accept card payments from customers.</p>
+        </div>
+        <svg className="stripe-wordmark" viewBox="0 0 60 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Powered by Stripe">
+          <rect width="60" height="25" rx="4" fill="#635bff"/>
+          <path d="M8.5 10.3c0-.7.6-1 1.5-1 1.3 0 3 .4 4.3 1.1V6.6c-1.5-.6-2.9-.8-4.3-.8C6.8 5.8 4.5 7.5 4.5 10.5c0 4.6 6.4 3.9 6.4 5.9 0 .8-.7 1.1-1.7 1.1-1.5 0-3.4-.6-4.9-1.4v3.9c1.7.7 3.3 1 4.9 1 3.3 0 5.6-1.6 5.6-4.7 0-5-6.3-4.1-6.3-6zm13.4-1.6c-1.1 0-1.8.5-2.2 1l-.2-.8h-3.5v14.6l4-.8v-3.6c.4.3 1 .7 2 .7 2 0 3.8-1.6 3.8-5.1-.1-3.3-1.9-5-3.9-5zm-.7 7.7c-.7 0-1.1-.2-1.3-.6v-4.5c.3-.4.7-.6 1.3-.6 1 0 1.7 1.1 1.7 2.8 0 1.8-.7 2.9-1.7 2.9zm11-7.6h4v-3l-4 .9v2.1zm0 .7h4V20h-4V9.5zm7.7 1.1l-.3-1.1h-3.4V20h4v-7.2c.9-1.2 2.5-1 3-.8V8.6c-.5-.2-2.4-.5-3.3 1zm7.9-1.3c-1.1 0-1.8.5-2.2 1l-.2-.8h-3.5V20h4v-7.8c.5-.6 1.2-.8 2-.8.4 0 .8 0 1.2.1V8.6c-.4-.1-1.1-.2-1.3-.3zm7.5-2.5c-3.6 0-5.5 2.7-5.5 5.7 0 3.8 2.4 5.5 5.9 5.5 1.7 0 3-.4 4-1l-.9-2.7c-.8.3-1.7.5-2.8.5-1.1 0-2.1-.4-2.2-1.7h5.8c0-.2 0-.8 0-1.1.1-3.1-1.4-5.2-4.3-5.2zm-1.5 4.5c0-1.2.7-1.8 1.4-1.8.7 0 1.4.6 1.4 1.8h-2.8z" fill="#fff"/>
+        </svg>
+      </div>
 
       <div className="settings-field">
         <label className="toggle-label">
           <span>Enable Stripe payments</span>
-          <input type="checkbox" checked={stripeEnabled} onChange={e => onSave({ stripeEnabled: e.target.checked })} />
+          <input type="checkbox" checked={stripeEnabled} onChange={e => onSave({ stripeEnabled: e.target.checked })} /><span className="toggle-track" />
         </label>
       </div>
 
@@ -894,7 +902,7 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
           <div className="settings-field">
             <label className="toggle-label">
               <span>Require deposit before accepting quotes</span>
-              <input type="checkbox" checked={settings.requireDeposit ?? false} onChange={e => onSave({ requireDeposit: e.target.checked })} />
+              <input type="checkbox" checked={settings.requireDeposit ?? false} onChange={e => onSave({ requireDeposit: e.target.checked })} /><span className="toggle-track" />
             </label>
             <small className="settings-hint">When enabled, customers must pay a deposit to accept their estimate.</small>
           </div>
@@ -915,7 +923,7 @@ function IntegrationsSettings({ settings, onSave }: { settings: any; onSave: (u:
           <div className="settings-field">
             <label className="toggle-label">
               <span>Add CC fee markup to quotes</span>
-              <input type="checkbox" checked={settings.ccFeeMarkupEnabled ?? false} onChange={e => onSave({ ccFeeMarkupEnabled: e.target.checked })} />
+              <input type="checkbox" checked={settings.ccFeeMarkupEnabled ?? false} onChange={e => onSave({ ccFeeMarkupEnabled: e.target.checked })} /><span className="toggle-track" />
             </label>
           </div>
           {(settings.ccFeeMarkupEnabled ?? false) && (
