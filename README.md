@@ -26,7 +26,7 @@ A multi-tenant SaaS platform for service businesses — residential booking flow
 | Blob storage | Netlify Blobs (service area config) |
 | File storage | Supabase Storage (booking photos, private bucket) |
 | Auth | Supabase Auth (JWT) |
-| Payments | Stripe (deposit + final balance via invoice) |
+| Payments | Stripe Connect (Accounts v2) — deposits, subscriptions, platform fees |
 | Photo analysis | Anthropic Claude API |
 | Email | Resend |
 | SEO | `react-snap` prerender (postbuild), `sitemap.xml`, `robots.txt` |
@@ -61,10 +61,13 @@ ANTHROPIC_API_KEY=
 RESEND_API_KEY=
 RESEND_FROM_EMAIL=
 STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_CONNECT_CLIENT_ID=ca_...
 STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_PRICE_ID=price_...
+INTERNAL_SERVICE_KEY=
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
-VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...
 SHOP_LAT=                    # shop/home-base latitude — enables real travel time
 SHOP_LNG=                    # shop/home-base longitude — enables real travel time
 ADMIN_EMAIL=                 # admin notification address for new commercial job requests
@@ -78,7 +81,7 @@ VITE_TURNSTILE_SITE_KEY=    # optional
 For payment testing, also start Stripe CLI webhook forwarding:
 
 ```bash
-stripe listen --forward-to localhost:8888/api/stripe-webhook
+stripe listen --forward-to localhost:8888/api/stripe-connect-webhook
 # Copy the whsec_... value → STRIPE_WEBHOOK_SECRET in .env
 ```
 
@@ -238,6 +241,13 @@ Returns 404 (not 403) when disabled — does not reveal its existence. Secret co
 | `/api/dispatch-photo-upload-url` | POST | dispatch token | Get signed URL for dispatch photo upload |
 | `/api/dispatch-report-issue` | POST | dispatch token | Report a job issue from dispatch |
 | `/api/dispatch-jobs-today` | GET | dispatch token | List today's jobs for dispatch |
+| `/api/send-work-item-quote` | POST | admin JWT or service key | Unified quote sending (UI + agent). Generates token, sends email |
+| `/api/work-item-quote` | GET | quote token | Customer-safe quote DTO for acceptance page |
+| `/api/accept-work-item-quote` | POST | quote token | Accept quote. Plain or Stripe deposit (1% platform fee) |
+| `/api/stripe-connect-start` | POST | admin JWT | Create Accounts v2 connected account + onboarding link |
+| `/api/stripe-connect-callback` | GET | none | Return URL after Stripe-hosted onboarding |
+| `/api/stripe-connect-disconnect` | POST | admin JWT | Cancel subscription + remove connected account |
+| `/api/stripe-connect-webhook` | POST | Stripe sig | Handles account.updated, payment_intent.succeeded, invoice.payment_succeeded |
 | `/api/test/lookup` | GET + DELETE | X-Test-Secret | Test-only record lookup (disabled in prod) |
 
 ### Commercial portal endpoints
@@ -255,6 +265,55 @@ Returns 404 (not 403) when disabled — does not reveal its existence. Secret co
 | `/api/create-commercial-deposit` | POST | token or client JWT | Create Stripe deposit PaymentIntent (50%) |
 | `/api/update-commercial-job` | POST | admin JWT | Update status, scheduled date, or admin notes |
 | `/api/complete-commercial-job` | POST | admin JWT | Mark complete, link before/after photos, send completion packet + final invoice email |
+
+---
+
+## Stripe Connect (Accounts v2)
+
+Rivet uses Stripe Connect with the Accounts v2 API to handle payments. Each contractor's Stripe account is a **connected account** with dual roles: merchant (accepts customer payments) and customer (charged platform subscription).
+
+### Billing model
+
+- **1% platform fee** on every customer payment via `application_fee_amount`
+- **$99/month minimum** — whichever is higher (1% fees or $99)
+- Subscription charged from the connected account's Stripe balance (earnings)
+- Product: `prod_VjJcSVvUUqYoy5` / Price: `price_1Uhqyp4u44EU974kfAIjnLMG`
+
+### Connect flow
+
+```
+Contractor clicks "Connect with Stripe" (Integrations settings)
+  → stripe-connect-start.js creates Accounts v2 account (POST /v2/core/accounts)
+  → Creates account link → redirects to Stripe-hosted onboarding
+  → Contractor completes KYC, bank details on Stripe
+  → Redirected back to stripe-connect-callback.js
+  → Webhook (account.updated) fires when card_payments capability activates
+  → stripe-connect-webhook.js enables payments + creates $99/month subscription
+```
+
+### Quote acceptance + deposit flow
+
+```
+Customer receives quote email → clicks link → /quote/w/:token
+  → get-work-item-quote.js returns job details + payment config
+  → No Stripe: "Accept Estimate" → op_status = approved
+  → With Stripe deposit:
+      accept-work-item-quote.js creates PaymentIntent on connected account
+      application_fee_amount = 1% of deposit (platform fee)
+      Customer pays via Stripe Elements
+      Webhook (payment_intent.succeeded) confirms deposit + approves job
+```
+
+### What's stored in the database
+
+Only `stripeAccountId` (`acct_xxx`) in `businesses.settings` JSONB. No secret keys, publishable keys, or webhook secrets are stored per-business. All Stripe API calls use the platform's secret key with `{ stripeAccount }` parameter.
+
+### Webhook endpoint
+
+`/api/stripe-connect-webhook` handles all Stripe events:
+- `account.updated` — enable payments after onboarding, create subscription
+- `payment_intent.succeeded` — confirm customer deposits on work items
+- `invoice.payment_succeeded` — subscription payment confirmation
 
 ---
 

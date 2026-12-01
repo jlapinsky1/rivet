@@ -62,7 +62,8 @@ src/admin/useAskRivet.ts    — Ask Rivet chat hook: SSE stream, navigate event 
 src/admin/AskRivetPanel.tsx — Chat panel UI (messages, chips, thinking indicator, embedded mobile mode)
 src/admin/RivetDashboard.tsx — Dashboard shell; watches navigateTo to flip screen + set pendingSettingsSection
 src/admin/screens.tsx       — All screen + settings components; ProfitabilityPlanner (dark slider card),
-                              MileageCalculator (inline in Pricing & Costs); BUILT_SECTIONS gates nav visibility
+                              MileageCalculator (inline in Pricing & Costs); IntegrationsSettings (Stripe Connect);
+                              BUILT_SECTIONS gates nav visibility
 src/estimator/              — Pipeline + weekContext, truckCopy, simulate, applyLiveRecommendations, decisionFeedback, tuningReport
 src/estimator/__tests__     — estimator / decision / pipeline / week / sim / feedback / tuning
 netlify/functions/weekly-tuning-report.ts — Monday miss rollup (email if TUNING_REPORT_EMAIL)
@@ -78,6 +79,15 @@ supabase/seed-mason-data.sql — Business + membership + customers + companies f
 supabase/refresh-mason-production.sql — Mason-only wipe + current engine inserts
 supabase/seed-data.sql       — Inserts only (empty DB)
 supabase/migrations/022_feedback_loop.sql — owner_decisions table + quoted_price on actual_outcomes
+src/pages/WorkItemQuote.jsx   — Customer-facing quote acceptance page (/quote/w/:token)
+src/pages/WorkItemQuote.css   — Quote page styles (Rivet green branding)
+netlify/functions/send-work-item-quote.js    — Unified quote sending (UI + agent), dual auth
+netlify/functions/get-work-item-quote.js     — Customer-safe quote DTO lookup by token
+netlify/functions/accept-work-item-quote.js  — Accept quote (plain or Stripe deposit with 1% fee)
+netlify/functions/stripe-connect-start.js    — Create Accounts v2 account + onboarding link
+netlify/functions/stripe-connect-callback.js — Return URL after Stripe onboarding
+netlify/functions/stripe-connect-webhook.js  — Platform webhook (account, deposit, subscription events)
+netlify/functions/stripe-connect-disconnect.js — Cancel subscription + disconnect
 public/embed.js               — Drop-in embeddable quote form (inline + popup modes)
 src/pages/VerticalQuoteForm.jsx — Quote request form (embed-aware via ?embed=1)
 src/pages/HostedQuoteForm.jsx  — Route wrapper for /request/:slug
