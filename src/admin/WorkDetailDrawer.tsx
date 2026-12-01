@@ -71,8 +71,12 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
 
   // Auto-generate scope analysis when drawer opens for a review job with no stored analysis
   useEffect(() => {
-    if (item.recommendation === 'review' && !item.scopeAnalysis) {
-      void refreshScope();
+    if (item.recommendation === 'review') {
+      const needsInitialAnalysis = !item.scopeAnalysis;
+      const needsRecheckFromFollowup = !!item.contractorNotes && !item.scopeAnalysis?.readyToQuote;
+      if (needsInitialAnalysis || needsRecheckFromFollowup) {
+        void refreshScope(item.contractorNotes ?? undefined);
+      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -671,9 +675,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                 <button
                   className="btn-save-notes"
                   onClick={() => refreshScope(contractorNotes)}
-                  disabled={scopeLoading || contractorNotes === (item.contractorNotes ?? '')}
+                  disabled={scopeLoading}
                 >
-                  {scopeLoading ? <><Loader2 size={14} className="spin" /> Reviewing...</> : 'Save'}
+                  {scopeLoading ? <><Loader2 size={14} className="spin" /> Reviewing...</> : 'Save & Recheck'}
                 </button>
                 {!scopeLoading && !scopeAnalysis?.readyToQuote && (
                   <div className="review-action-hint" style={{ marginTop: 12 }}>
