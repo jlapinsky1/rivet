@@ -41,9 +41,15 @@ export default async function handler(req) {
       return jsonResponse({ received: true });
     }
 
-    // --- Deposit payment succeeded on connected account ---
+    // --- Deposit or final payment succeeded on connected account ---
     if (event.type === 'payment_intent.succeeded') {
       await handleDepositSucceeded(event, supabase);
+      return jsonResponse({ received: true });
+    }
+
+    // Checkout success is the reliable signal for hosted payment links.
+    if (event.type === 'checkout.session.completed') {
+      await handleCheckoutCompleted(event, supabase);
       return jsonResponse({ received: true });
     }
 
@@ -126,6 +132,22 @@ async function handleAccountUpdated(event, supabase, secretKey) {
 /**
  * Handle deposit payment confirmation for work items.
  */
+async function handleCheckoutCompleted(event, supabase) {
+  const session = event.data?.object;
+  if (session?.payment_status && session.payment_status !== 'paid') return;
+  const workItemId = session?.metadata?.work_item_id;
+  const businessId = session?.metadata?.business_id;
+  if (!workItemId || !businessId || session?.metadata?.type !== 'work_item_final_payment') return;
+
+  await supabase
+    .from('work_items')
+    .update({ billing_status: 'paid' })
+    .eq('id', Number(workItemId))
+    .eq('business_id', businessId);
+
+  console.log(`Checkout paid for work item ${workItemId}, business ${businessId}`);
+}
+
 async function handleDepositSucceeded(event, supabase) {
   const pi = event.data?.object;
   const workItemId = pi?.metadata?.work_item_id;
