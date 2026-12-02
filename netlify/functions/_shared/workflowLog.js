@@ -27,7 +27,11 @@ export function workflowLog(fields) {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(line),
-      }).catch(() => {});
+      }).then(response => {
+        if (!response.ok) console.error(`jops intake rejected ${response.status}`);
+      }).catch(err => {
+        console.error(`jops intake failed ${err && err.message ? err.message : err}`);
+      });
     }
   } catch {
     // A log failure must not change the response the customer gets.
