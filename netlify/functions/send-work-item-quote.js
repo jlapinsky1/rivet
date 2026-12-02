@@ -2,6 +2,7 @@ import {
   getServiceClient, verifyBusinessMember, generateToken, sha256,
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Unified quote-sending endpoint for work items (handyman flow).
@@ -95,6 +96,10 @@ export default async function handler(req) {
 
     if (updateErr) {
       console.error('Failed to update work item:', updateErr);
+      workflowLog({
+        workflow: 'quote_email', step: 'email_accepted', outcome: 'failed',
+        workItemId, businessId, error: updateErr.message || updateErr,
+      });
       return errorResponse('Failed to update work item', 500);
     }
 
@@ -114,6 +119,12 @@ export default async function handler(req) {
       expiresAt,
     });
 
+    workflowLog({
+      workflow: 'quote_email', step: 'email_accepted',
+      outcome: emailResult.ok ? 'ok' : 'failed',
+      workItemId, businessId,
+      error: emailResult.ok ? null : (emailResult.error || 'Resend did not accept the estimate email.'),
+    });
     return jsonResponse({
       success: true,
       quoteToken: rawToken,
@@ -126,6 +137,7 @@ export default async function handler(req) {
 
   } catch (e) {
     console.error('send-work-item-quote error:', e);
+    workflowLog({ workflow: 'quote_email', step: 'email_accepted', outcome: 'failed', error: e });
     return errorResponse('Server error', 500);
   }
 }

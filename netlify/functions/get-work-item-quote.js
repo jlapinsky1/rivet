@@ -1,5 +1,6 @@
 import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Look up a work item quote by token.
@@ -76,6 +77,10 @@ export default async function handler(req) {
         }
       } catch (e) {
         console.error('deposit reconcile failed:', e.message);
+        workflowLog({
+          workflow: 'deposit', step: 'deposit_paid', outcome: 'failed',
+          workItemId: item.id, businessId: item.business_id, error: e,
+        });
       }
     }
     const requireDeposit = !!(stripeEnabled && s.requireDeposit);
@@ -85,6 +90,10 @@ export default async function handler(req) {
     const { publishableKey } = getStripeMode();
     const stripePk = stripeEnabled ? (publishableKey || null) : null;
 
+    workflowLog({
+      workflow: 'quote_page', step: 'page_rendered', outcome: 'ok',
+      workItemId: item.id, businessId: item.business_id,
+    });
     return jsonResponse({
       workItem: {
         id: item.id,
@@ -116,6 +125,7 @@ export default async function handler(req) {
     });
   } catch (e) {
     console.error('get-work-item-quote error:', e);
+    workflowLog({ workflow: 'quote_page', step: 'page_rendered', outcome: 'failed', error: e });
     return errorResponse('Server error', 500);
   }
 }

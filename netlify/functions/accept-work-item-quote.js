@@ -1,5 +1,6 @@
 import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Accept a work item quote.
@@ -14,6 +15,7 @@ import { getStripeMode } from './_shared/stripe.js';
  */
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
+  let approvalStep = 'accepted';
 
   try {
     const { token } = await req.json();
@@ -77,9 +79,14 @@ export default async function handler(req) {
         approvedPrice: quotePrice,
       });
 
+      workflowLog({
+        workflow: 'approval', step: 'accepted', outcome: 'ok',
+        workItemId: item.id, businessId: item.business_id,
+      });
       return jsonResponse({ success: true, mode: 'accepted' });
     }
 
+    approvalStep = 'deposit_paid';
     // Stripe deposit flow - use platform key with connected account
     const { secretKey: platformKey } = getStripeMode();
     if (!platformKey) return errorResponse('Stripe not configured on platform', 500);
@@ -128,6 +135,10 @@ export default async function handler(req) {
             customerName: item.customer_name,
             approvedPrice: quotePrice,
           });
+          workflowLog({
+            workflow: 'deposit', step: 'deposit_paid', outcome: 'ok',
+            workItemId: item.id, businessId: item.business_id,
+          });
           return jsonResponse({ success: true, mode: 'accepted', depositAlreadyPaid: true });
         }
       } catch {
@@ -169,6 +180,10 @@ export default async function handler(req) {
 
   } catch (e) {
     console.error('accept-work-item-quote error:', e);
+    workflowLog({
+      workflow: approvalStep === 'deposit_paid' ? 'deposit' : 'approval',
+      step: approvalStep, outcome: 'failed', error: e,
+    });
     return errorResponse('Server error', 500);
   }
 }

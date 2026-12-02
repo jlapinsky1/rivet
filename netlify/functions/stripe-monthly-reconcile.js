@@ -1,5 +1,6 @@
 import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Monthly reconciliation: enforce $99 minimum platform fee.
@@ -57,6 +58,7 @@ export default async function handler(req) {
       .not('settings->>stripeAccountId', 'is', null);
 
     if (!businesses?.length) {
+      workflowLog({ workflow: 'monthly_reconcile', step: 'run_finished', outcome: 'ok' });
       return jsonResponse({ message: 'No connected accounts', period: periodLabel });
     }
 
@@ -186,6 +188,17 @@ export default async function handler(req) {
       }
     }
 
+    const failed = results.filter(row => row.error);
+    if (failed.length) {
+      for (const row of failed) {
+        workflowLog({
+          workflow: 'monthly_reconcile', step: 'run_finished', outcome: 'failed',
+          businessId: row.businessId, error: row.error,
+        });
+      }
+    } else {
+      workflowLog({ workflow: 'monthly_reconcile', step: 'run_finished', outcome: 'ok' });
+    }
     return jsonResponse({
       period: periodLabel,
       processed: results.length,
@@ -193,6 +206,7 @@ export default async function handler(req) {
     });
   } catch (e) {
     console.error('stripe-monthly-reconcile error:', e);
+    workflowLog({ workflow: 'monthly_reconcile', step: 'run_finished', outcome: 'failed', error: e });
     return errorResponse(e.message || 'Reconciliation failed', 500);
   }
 }

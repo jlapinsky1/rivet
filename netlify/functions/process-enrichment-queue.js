@@ -32,6 +32,7 @@ import {
   expireTimedOutEnrichments,
   enrichmentReasonFlags,
 } from './_shared/estimateState.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 export default async function handler(req) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -103,6 +104,14 @@ export default async function handler(req) {
           error:          err.message,
         });
 
+        workflowLog({
+          workflow: 'estimate',
+          step: task.task_type === 'bom' ? 'materials_priced' : task.task_type === 'research' ? 'research_finished' : 'price_produced',
+          outcome: 'failed',
+          workItemId: task.work_item_id,
+          businessId: task.business_id,
+          error: err,
+        });
         results.dead_lettered++;
       } else {
         const backoffSecs = BACKOFF_SECONDS[attempts - 1] ?? 14400;
@@ -209,6 +218,10 @@ async function processResearch(supabase, task) {
   await updateEnrichmentStages(supabase, task.work_item_id, task.business_id, {
     research: { status: 'succeeded', completed_at: now, last_error: null },
   });
+  workflowLog({
+    workflow: 'estimate', step: 'research_finished', outcome: 'ok',
+    workItemId: task.work_item_id, businessId: task.business_id,
+  });
 
   // Trigger re-estimate now that research is available
   await enqueueReestimate(supabase, {
@@ -287,6 +300,10 @@ async function processBom(supabase, task) {
 
   await updateEnrichmentStages(supabase, task.work_item_id, task.business_id, {
     bom: { status: 'succeeded', completed_at: now, last_error: null },
+  });
+  workflowLog({
+    workflow: 'estimate', step: 'materials_priced', outcome: 'ok',
+    workItemId: task.work_item_id, businessId: task.business_id,
   });
 
   // Trigger re-estimate now that BOM is available

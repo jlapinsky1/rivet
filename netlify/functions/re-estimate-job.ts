@@ -6,6 +6,7 @@ import { buildDecisionContext } from '../../src/estimator/weekContext';
 import { economicsFromSettings } from '../../src/estimator/economicsFromSettings';
 import { ESTIMATOR_VERSION } from '../../src/estimator/types';
 import { PROMPT_VERSION, AI_MODEL } from '../../src/estimator/extract';
+import { workflowLog } from './_shared/workflowLog.js';
 
 export default async function handler(req: Request) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -160,7 +161,13 @@ export default async function handler(req: Request) {
       .eq('id', workItemId)
       .eq('business_id', businessId);
 
-    if (updateErr) return errorResponse(`Update failed: ${updateErr.message}`, 500);
+    if (updateErr) {
+      workflowLog({
+        workflow: 'estimate', step: 'price_produced', outcome: 'failed',
+        workItemId, businessId, error: updateErr.message,
+      });
+      return errorResponse(`Update failed: ${updateErr.message}`, 500);
+    }
 
     // Re-select to get the authoritative post-update state (concurrent enrichment worker may
     // have already transitioned estimate_state between our update and this read).
@@ -182,6 +189,9 @@ export default async function handler(req: Request) {
       body: JSON.stringify({ businessId, workItemId, estimationRunId: runId }),
     }).catch(err => console.error('[enrichment] trigger after re-estimate failed:', err));
 
+    workflowLog({
+      workflow: 'estimate', step: 'price_produced', outcome: 'ok', workItemId, businessId,
+    });
     return jsonResponse({
       updated: true,
       recommendation: decision.recommendation,
@@ -195,6 +205,7 @@ export default async function handler(req: Request) {
     });
   } catch (err: any) {
     console.error('re-estimate-job error:', err);
+    workflowLog({ workflow: 'estimate', step: 'price_produced', outcome: 'failed', error: err });
     return errorResponse('Server error', 500);
   }
 }

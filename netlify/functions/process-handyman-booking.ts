@@ -1,5 +1,6 @@
 import { jsonResponse, errorResponse } from './_shared/supabase.js';
 import { processBooking } from './_shared/processBooking.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 const AGENTS_URL = process.env.AGENTS_URL ?? 'https://rivet-agents.onrender.com';
 
@@ -41,9 +42,21 @@ export default async function handler(req: Request) {
       }).catch(err => console.error('[enrichment] trigger failed:', err));
     }
 
+    if (result.workItemId) {
+      workflowLog({
+        workflow: 'intake', step: 'work_item_created', outcome: 'ok',
+        workItemId: result.workItemId, businessId,
+      });
+    } else if (!(result as { alreadyProcessed?: boolean }).alreadyProcessed) {
+      workflowLog({
+        workflow: 'intake', step: 'work_item_created', outcome: 'failed', businessId,
+        error: 'The form finished and the job never showed up.',
+      });
+    }
     return jsonResponse(result, (result as { alreadyProcessed?: boolean }).alreadyProcessed ? 200 : 201);
   } catch (err) {
     console.error('process-handyman-booking error:', err);
+    workflowLog({ workflow: 'intake', step: 'work_item_created', outcome: 'failed', error: err });
     return errorResponse('Server error', 500);
   }
 }

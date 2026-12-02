@@ -1,5 +1,6 @@
 import { getServiceClient, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Platform-level Stripe webhook for Connect events.
@@ -78,6 +79,7 @@ export default async function handler(req) {
     return jsonResponse({ received: true });
   } catch (e) {
     console.error('stripe-connect-webhook error:', e);
+    workflowLog({ workflow: 'final_payment', step: 'billing_paid', outcome: 'failed', error: e });
     return errorResponse('Webhook error', 400);
   }
 }
@@ -161,6 +163,10 @@ async function handleCheckoutCompleted(event, supabase) {
     .eq('id', Number(workItemId))
     .eq('business_id', businessId);
 
+  workflowLog({
+    workflow: 'final_payment', step: 'billing_paid', outcome: 'ok',
+    workItemId, businessId,
+  });
   console.log(`Checkout paid for work item ${workItemId}, business ${businessId}`);
 }
 
@@ -182,6 +188,10 @@ async function handleDepositSucceeded(event, supabase) {
       })
       .eq('id', Number(workItemId))
       .eq('business_id', businessId);
+    workflowLog({
+      workflow: 'final_payment', step: 'billing_paid', outcome: 'ok',
+      workItemId, businessId,
+    });
     console.log(`Final payment confirmed for work item ${workItemId}, business ${businessId}`);
     return;
   }
@@ -219,6 +229,10 @@ async function handleDepositSucceeded(event, supabase) {
     approvedPrice: item?.quoted_price || item?.price || 0,
   });
 
+  workflowLog({
+    workflow: 'deposit', step: 'deposit_paid', outcome: 'ok',
+    workItemId, businessId,
+  });
   console.log(`Deposit confirmed for work item ${workItemId}, business ${businessId}`);
 }
 

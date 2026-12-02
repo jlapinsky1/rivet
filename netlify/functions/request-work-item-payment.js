@@ -1,5 +1,6 @@
 import { getServiceClient, verifyBusinessMember, jsonResponse, errorResponse } from './_shared/supabase.js';
 import { getStripeMode } from './_shared/stripe.js';
+import { workflowLog } from './_shared/workflowLog.js';
 
 /**
  * Request customer payment for a work_item without requiring a deposit flow.
@@ -163,6 +164,15 @@ export default async function handler(req) {
       emailSent = emailResp.ok;
     }
 
+    const billedFullQuote = depositCents > 0 && amountCents >= totalCents;
+    workflowLog({
+      workflow: 'remaining_invoice', step: 'balance_emailed',
+      outcome: emailSent && !billedFullQuote ? 'ok' : 'failed',
+      workItemId: item.id, businessId,
+      error: billedFullQuote
+        ? 'The invoice amount is the full quote after a deposit.'
+        : (emailSent ? null : 'The remaining-balance email did not send.'),
+    });
     return jsonResponse({
       success: true,
       checkoutUrl: session.url,
@@ -172,6 +182,7 @@ export default async function handler(req) {
     });
   } catch (e) {
     console.error('request-work-item-payment error:', e);
+    workflowLog({ workflow: 'remaining_invoice', step: 'balance_emailed', outcome: 'failed', error: e });
     return errorResponse('Server error', 500);
   }
 }

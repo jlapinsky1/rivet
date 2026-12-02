@@ -2,6 +2,7 @@ import {
   getServiceClient, getClientIp, checkRateLimit,
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
+import { workflowLog } from './_shared/workflowLog.js';
 import { evaluateZip, loadServiceAreaConfig } from './_shared/serviceArea.js';
 
 export default async function handler(req) {
@@ -164,6 +165,10 @@ export default async function handler(req) {
 
     if (bookingErr) {
       console.error('Booking creation error:', bookingErr);
+      workflowLog({
+        workflow: 'request', step: 'booking_stored', outcome: 'failed', businessId,
+        email: body.customerEmail || null, error: bookingErr.message || bookingErr,
+      });
       if (bookingErr.code === '23505' && bookingErr.message?.includes('idempotency_key')) {
         const { data: retry } = await supabase
           .from('bookings')
@@ -174,6 +179,11 @@ export default async function handler(req) {
       }
       return errorResponse('Failed to create booking', 500);
     }
+
+    workflowLog({
+      workflow: 'request', step: 'booking_stored', outcome: 'ok', businessId,
+      email: body.customerEmail || null,
+    });
 
     // Link session photos to booking
     if (sessionPhotos?.length > 0) {
@@ -221,7 +231,7 @@ export default async function handler(req) {
       const confirmationCode = `#${booking.id.slice(0, 8).toUpperCase()}`;
 
       if (resendKey) {
-        await fetch('https://api.resend.com/emails', {
+        const confirmResp = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${resendKey}`,
@@ -262,7 +272,21 @@ export default async function handler(req) {
               </div>
             `,
           }),
-        }).catch(err => console.error('Confirmation email failed (non-fatal):', err.message));
+        }).catch(err => {
+          console.error('Confirmation email failed (non-fatal):', err.message);
+          return null;
+        });
+        workflowLog({
+          workflow: 'request', step: 'customer_confirmed',
+          outcome: confirmResp?.ok ? 'ok' : 'failed',
+          businessId, email: customerEmail,
+          error: confirmResp?.ok ? null : 'The request-received email was not accepted.',
+        });
+      } else {
+        workflowLog({
+          workflow: 'request', step: 'customer_confirmed', outcome: 'failed',
+          businessId, email: customerEmail, error: 'RESEND_API_KEY is not set.',
+        });
       }
     }
 
@@ -287,7 +311,7 @@ export default async function handler(req) {
           const resendKey = process.env.RESEND_API_KEY;
           const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
           if (resendKey) {
-            await fetch('https://api.resend.com/emails', {
+            const alertResp = await fetch('https://api.resend.com/emails', {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${resendKey}`,
@@ -305,8 +329,27 @@ export default async function handler(req) {
                   </div>
                 `,
               }),
-            }).catch(err => console.error('Lead notification email failed (non-fatal):', err.message));
+            }).catch(err => {
+              console.error('Lead notification email failed (non-fatal):', err.message);
+              return null;
+            });
+            workflowLog({
+              workflow: 'request', step: 'contractor_alerted',
+              outcome: alertResp?.ok ? 'ok' : 'failed',
+              businessId, email: notifyEmail,
+              error: alertResp?.ok ? null : 'The new-request email was not accepted.',
+            });
+          } else {
+            workflowLog({
+              workflow: 'request', step: 'contractor_alerted', outcome: 'failed',
+              businessId, error: 'RESEND_API_KEY is not set.',
+            });
           }
+        } else {
+          workflowLog({
+            workflow: 'request', step: 'contractor_alerted', outcome: 'failed',
+            businessId, error: 'No contractor email is configured.',
+          });
         }
       }
     } catch (err) {
@@ -327,6 +370,7 @@ export default async function handler(req) {
     return jsonResponse({ bookingId: booking.id, businessId }, 201);
   } catch (e) {
     console.error('create-booking error:', e);
+    workflowLog({ workflow: 'request', step: 'booking_stored', outcome: 'failed', error: e });
     return errorResponse('Server error', 500);
   }
 }
