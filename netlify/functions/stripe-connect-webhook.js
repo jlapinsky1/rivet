@@ -20,6 +20,7 @@ export default async function handler(req) {
 
   const { secretKey } = getStripeMode();
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  let catalogFailure = null;
 
   try {
     const body = await req.text();
@@ -60,12 +61,14 @@ export default async function handler(req) {
 
     // --- Deposit or final payment succeeded on connected account ---
     if (event.type === 'payment_intent.succeeded') {
+      catalogFailure = paymentCatalog(event);
       await handleDepositSucceeded(event, supabase);
       return jsonResponse({ received: true });
     }
 
     // Checkout success is the reliable signal for hosted payment links.
     if (event.type === 'checkout.session.completed') {
+      catalogFailure = checkoutCatalog(event);
       await handleCheckoutCompleted(event, supabase);
       return jsonResponse({ received: true });
     }
@@ -79,9 +82,32 @@ export default async function handler(req) {
     return jsonResponse({ received: true });
   } catch (e) {
     console.error('stripe-connect-webhook error:', e);
-    workflowLog({ workflow: 'final_payment', step: 'billing_paid', outcome: 'failed', error: e });
+    if (catalogFailure) {
+      workflowLog({ ...catalogFailure, outcome: 'failed', error: e });
+    }
     return errorResponse('Webhook error', 400);
   }
+}
+
+function paymentCatalog(event) {
+  const metadata = event.data?.object?.metadata || {};
+  return catalogForPayment(metadata.type, metadata.work_item_id, metadata.business_id);
+}
+
+function checkoutCatalog(event) {
+  const metadata = event.data?.object?.metadata || {};
+  if (metadata.type !== 'work_item_final_payment') return null;
+  return catalogForPayment(metadata.type, metadata.work_item_id, metadata.business_id);
+}
+
+function catalogForPayment(type, workItemId, businessId) {
+  if (type === 'work_item_deposit') {
+    return { workflow: 'deposit', step: 'deposit_paid', workItemId, businessId };
+  }
+  if (type === 'work_item_final_payment') {
+    return { workflow: 'final_payment', step: 'billing_paid', workItemId, businessId };
+  }
+  return null;
 }
 
 /**

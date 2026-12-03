@@ -472,6 +472,7 @@ The operator truck UI does **not** show Take / Review jargon. It shows **Send $a
 | [DATABASE.md](./DATABASE.md) | Full schema reference with all tables, columns, relationships |
 | [AUTHENTICATION.md](./AUTHENTICATION.md) | Auth flows, token types, business membership model |
 | [API_REFERENCE.md](./API_REFERENCE.md) | Every API endpoint with auth, params, responses |
+| [WORKFLOWS.md](./WORKFLOWS.md) | Customer and system steps, mapped to the JOPS monitoring catalog |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Developer and AI agent onboarding guide |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | Handyman estimator, week clock, feedback loop, Mason seed |
 | [SIMULATION.md](./SIMULATION.md) | Latest `npm run sim` week clocks |
