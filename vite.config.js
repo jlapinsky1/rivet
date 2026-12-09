@@ -38,7 +38,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         // Reload open home-screen windows when a new worker activates.
         // The file lives in public/ and is fetched when the worker installs.
-        importScripts: ['sw-reload.js'],
+        importScripts: [
+          'https://clientcdn.pushengage.com/sdks/service-worker.js',
+          'sw-reload.js',
+        ],
         // Don't let the service worker intercept auth-sensitive or API routes
         navigateFallbackDenylist: [/^\/login/, /^\/api\//, /^\/quote/],
         runtimeCaching: [
