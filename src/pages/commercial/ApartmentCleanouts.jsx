@@ -12,15 +12,15 @@ const APARTMENT_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "Service",
       "serviceType": "Apartment Cleanout",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Apartment Cleanouts for Property Managers and Landlords",
       "url": makeCanonical("/commercial/apartment-cleanouts"),
@@ -28,7 +28,7 @@ const APARTMENT_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Apartment Cleanouts", "item": makeCanonical("/commercial/apartment-cleanouts") },
       ],
     },
@@ -112,7 +112,7 @@ export default function ApartmentCleanouts() {
           content="Apartment cleanout service for property managers and landlords in Northeast Georgia. Move-outs, turnovers, abandoned units - documented on every job."
         />
         <link rel="canonical" href={makeCanonical("/commercial/apartment-cleanouts")} />
-        <meta property="og:title" content="Apartment Cleanout Service for Property Managers | Squatterz" />
+        <meta property="og:title" content="Apartment Cleanout Service for Property Managers " />
         <meta
           property="og:description"
           content="Clear move-out units, abandoned apartments, and turnover debris fast. Before-and-after photos and per-unit invoices on every job. Northeast Georgia."

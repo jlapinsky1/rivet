@@ -26,7 +26,7 @@ If the job clearly matches a common scope, identify it:
 
 DRYWALL: SMALL_DRYWALL_PATCH (under ~12"), MEDIUM_DRYWALL_PATCH (12-24" or multiple small), DRYWALL_SECTION_REPLACEMENT (exceeds 24" or full stud bay)
 DOORS: STANDARD_EXTERIOR_DOOR (single pre-hung), OVERSIZED_EXTERIOR_DOOR (non-standard size), FRENCH_DOOR_REPLACEMENT (double/french)
-DECK: DECK_BOARD_REPLACEMENT (surface decking boards only — 1×4, 2×6, composite, any count), DECK_STRUCTURAL_REPAIR (joists, beams, ledger, posts), DECK_SECTION_REBUILD (major section including structure)
+DECK: DECK_BOARD_REPLACEMENT (surface decking boards only - 1×4, 2×6, composite, any count), DECK_STRUCTURAL_REPAIR (joists, beams, ledger, posts), DECK_SECTION_REBUILD (major section including structure)
 FENCE: FENCE_POST_RESET (leaning/reset posts), FENCE_PANEL_REPLACEMENT (boards or panels, no post work), FENCE_SECTION_REBUILD (posts + panels)
 TV MOUNT: STANDARD_TV_MOUNT (stud wall), TV_MOUNT_ABOVE_FIREPLACE, TV_MOUNT_CONCEALED_WIRING (in-wall cable)
 

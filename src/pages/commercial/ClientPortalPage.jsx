@@ -15,15 +15,15 @@ const PORTAL_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Client Portal", "item": makeCanonical("/commercial/client-portal") },
       ],
     },
@@ -133,10 +133,10 @@ export default function ClientPortalPage() {
         <title>{makeTitle("Property Management Cleanup Portal")}</title>
         <meta
           name="description"
-          content="The Squatterz client portal for property managers - one dashboard for all your properties, work orders, documentation, and invoices."
+          content="The client portal for property managers - one dashboard for all your properties, work orders, documentation, and invoices."
         />
         <link rel="canonical" href={makeCanonical("/commercial/client-portal")} />
-        <meta property="og:title" content="Property Management Cleanup Portal | Squatterz" />
+        <meta property="og:title" content="Property Management Cleanup Portal " />
         <meta
           property="og:description"
           content="Submit cleanup requests, track job status, access before-and-after photos, and manage invoices - all from one portal built for property managers."
@@ -168,7 +168,7 @@ export default function ClientPortalPage() {
             <span className="text-[#22c55e] text-xs font-semibold uppercase tracking-widest">Client Portal</span>
           </div>
           <h1 className="text-4xl md:text-5xl font-black leading-tight mb-6">
-            The Squatterz Client Portal{" "}
+            The client portal{" "}
             <span className="text-[#22c55e]">for Property Managers</span>
           </h1>
           <p className="text-white/60 text-lg leading-relaxed max-w-2xl mb-8">

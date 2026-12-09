@@ -6,7 +6,7 @@
     2. business_memberships table (replaces admin_users for auth)
     3. RLS helper functions: user_business_ids(), is_business_member()
     4. Adds business_id FK to all tenant-scoped tables
-    5. Creates Squatterz as Tenant #1, migrates existing data
+    5. Creates the first junk-removal business and migrates existing data
     6. Replaces is_admin() RLS policies with business-scoped policies
     7. Updates security-definer functions for business awareness
 
@@ -203,10 +203,10 @@ ALTER TABLE commercial_clients
 
 
 -- ============================================================
--- 5. Create Squatterz as Tenant #1 and migrate existing data
+-- 5. Create the first junk-removal business and migrate existing data
 -- ============================================================
 
--- Create Squatterz business row using the first admin user as owner
+-- Create the business row using the first admin user as owner
 DO $$
 DECLARE
   v_owner_id uuid;
@@ -217,13 +217,13 @@ BEGIN
 
   -- If no admin exists, skip migration (fresh install)
   IF v_owner_id IS NULL THEN
-    RAISE NOTICE 'No admin_users found - skipping Squatterz tenant creation';
+    RAISE NOTICE 'No admin_users found - skipping tenant creation';
     RETURN;
   END IF;
 
-  -- Create the Squatterz business
+  -- Create the junk-removal business
   INSERT INTO businesses (owner_user_id, name, slug, vertical, timezone)
-  VALUES (v_owner_id, 'Squatterz Junk Removal', 'squatterz', 'junk_removal', 'America/New_York')
+  VALUES (v_owner_id, 'Junk Removal', 'junk-removal', 'junk_removal', 'America/New_York')
   ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
   RETURNING id INTO v_business_id;
 
@@ -252,7 +252,7 @@ BEGIN
   UPDATE notification_events SET business_id = v_business_id WHERE business_id IS NULL;
   UPDATE commercial_clients SET business_id = v_business_id WHERE business_id IS NULL;
 
-  RAISE NOTICE 'Squatterz tenant created with id: %', v_business_id;
+  RAISE NOTICE 'Junk-removal tenant created with id: %', v_business_id;
 END;
 $$;
 

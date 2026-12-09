@@ -1,8 +1,6 @@
 import React from 'react';
 
-const COMPANY_NAME = 'Squatterz';
-
-function buildQuoteHtml({ customerName, jobAddress, price, scopeText, validDateStr }) {
+function buildQuoteHtml({ customerName, jobAddress, price, scopeText, validDateStr, businessName }) {
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -40,8 +38,7 @@ function buildQuoteHtml({ customerName, jobAddress, price, scopeText, validDateS
 <div class="page">
   <div class="header">
     <div>
-      <div class="brand">${COMPANY_NAME}</div>
-      <div class="tagline">We Haul It All</div>
+      <div class="brand">${businessName || ''}</div>
     </div>
     <div class="badge">
       <svg fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="3">
@@ -96,7 +93,7 @@ function buildQuoteHtml({ customerName, jobAddress, price, scopeText, validDateS
 </html>`;
 }
 
-export default function CustomerQuoteView({ formData, quoteResult, onClose }) {
+export default function CustomerQuoteView({ formData, quoteResult, businessName, onClose }) {
   const validUntil = new Date();
   validUntil.setDate(validUntil.getDate() + 7);
   const validDateStr = validUntil.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -144,6 +141,7 @@ export default function CustomerQuoteView({ formData, quoteResult, onClose }) {
       price: quoteResult.suggestedQuote,
       scopeText,
       validDateStr,
+      businessName,
     });
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
@@ -158,8 +156,7 @@ export default function CustomerQuoteView({ formData, quoteResult, onClose }) {
           {/* Header bar */}
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">{COMPANY_NAME}</h1>
-              <p className="text-xs text-gray-400 tracking-widest uppercase mt-0.5">We Haul It All</p>
+              <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">{businessName}</h1>
             </div>
             <div className="w-10 h-10 rounded-full bg-green-600 flex items-center justify-center">
               <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

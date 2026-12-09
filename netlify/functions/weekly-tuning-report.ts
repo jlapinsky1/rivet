@@ -40,7 +40,7 @@ export default async function handler() {
     const to = process.env.TUNING_REPORT_EMAIL;
     const resendKey = process.env.RESEND_API_KEY;
     if (to && resendKey) {
-      const from = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
+      const from = 'noreply@myrivet.io';
       const sent = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -50,7 +50,7 @@ export default async function handler() {
         body: JSON.stringify({
           from,
           to: [to],
-          subject: `Rivet tuning report · ${report.misses} misses / ${report.decisions} decisions`,
+          subject: `Tuning report · ${report.misses} misses / ${report.decisions} decisions`,
           text: markdown,
         }),
       });

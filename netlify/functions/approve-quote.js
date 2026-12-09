@@ -5,15 +5,16 @@ import {
 import {
   getStripeClient, getOrCreateStripeCustomer, toCents, ikey,
 } from './_shared/stripe.js';
+import { businessNameForId, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 /**
  * Sends the customer their quote link via Resend.
  * Fire-and-forget - email failure never blocks the approval response.
  */
-async function sendQuoteEmail({ customerName, customerEmail, fullAddress, approvedPrice, quoteUrl }) {
+async function sendQuoteEmail({ customerName, customerEmail, fullAddress, approvedPrice, quoteUrl, businessName }) {
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
   if (!resendKey || !customerEmail) return;
+  const safeName = escapeHtml(businessName || 'Your contractor');
 
   const firstName = customerName ? customerName.split(' ')[0] : 'there';
   const priceFormatted = `$${Number(approvedPrice).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
@@ -25,14 +26,13 @@ async function sendQuoteEmail({ customerName, customerEmail, fullAddress, approv
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: `Squatterz <${fromEmail}>`,
+      from: contractorFrom(businessName),
       to: [customerEmail],
       subject: `Your junk removal quote - ${priceFormatted}`,
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
           <div style="text-align:center;margin-bottom:32px;">
-            <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
-            <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">We Haul It All</div>
+            <span style="font-size:20px;font-weight:900;">${safeName}</span>
           </div>
           <h1 style="font-size:22px;font-weight:900;margin:0 0 12px;">Your quote is ready, ${firstName}!</h1>
           <p style="color:rgba(255,255,255,0.55);font-size:14px;line-height:1.6;margin:0 0 8px;">
@@ -54,7 +54,7 @@ async function sendQuoteEmail({ customerName, customerEmail, fullAddress, approv
           </div>
           <p style="color:rgba(255,255,255,0.3);font-size:12px;line-height:1.5;text-align:center;">
             This quote expires in 7 days.<br>
-            Questions? Call us at (813) 555-0123.
+            Reply to this email with any questions.
           </p>
         </div>
       `,
@@ -136,6 +136,8 @@ export default async function handler(req) {
     if (bookingErr || !booking) {
       return errorResponse('Booking not found after approval', 500);
     }
+
+    const businessName = mailDisplayName(await businessNameForId(supabase, booking.business_id)) || 'Your contractor';
 
     // ── Stripe: create or reuse customer + invoice ──────────────────────────
 
@@ -243,6 +245,7 @@ export default async function handler(req) {
         fullAddress: booking.full_address,
         approvedPrice,
         quoteUrl,
+        businessName,
       });
 
       return jsonResponse({
@@ -270,6 +273,7 @@ export default async function handler(req) {
       fullAddress: booking.full_address,
       approvedPrice,
       quoteUrl,
+      businessName,
     });
 
     return jsonResponse({

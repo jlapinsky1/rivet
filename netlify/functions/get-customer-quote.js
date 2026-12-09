@@ -1,4 +1,5 @@
 import { getServiceClient, sha256, jsonResponse, errorResponse } from './_shared/supabase.js';
+import { businessNameForId } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'GET') return errorResponse('Method not allowed', 405);
@@ -43,7 +44,7 @@ export default async function handler(req) {
     // Get booking (limited fields only - no internal data)
     const { data: booking, error: bookErr } = await supabase
       .from('bookings')
-      .select('id, customer_name, status, full_address, quantity, description, preferred_date, second_choice_date, time_preference')
+      .select('id, business_id, customer_name, status, full_address, quantity, description, preferred_date, second_choice_date, time_preference')
       .eq('id', tokenRow.booking_id)
       .single();
 
@@ -75,6 +76,7 @@ export default async function handler(req) {
         preferredDate: booking.preferred_date,
         secondChoiceDate: booking.second_choice_date,
         timePreference: booking.time_preference,
+        businessName: (await businessNameForId(supabase, booking.business_id)) || 'Your contractor',
       },
       quote: {
         price: snapshot.approved_price,

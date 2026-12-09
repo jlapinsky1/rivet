@@ -1,5 +1,6 @@
 import { getServiceClient } from './_shared/supabase.js';
 import { getStripeClient, calculateDepositCents } from './_shared/stripe.js';
+import { businessBrandForId, contractorFrom, escapeHtml } from './_shared/contractorMail.js';
 // Note: calculateDepositCents is used for both residential and commercial deposit handling
 
 // Must NOT use jsonResponse helper - Stripe expects specific response shapes
@@ -410,6 +411,10 @@ async function sendDepositConfirmationEmail(supabase, booking) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return;
 
+  const brand = await businessBrandForId(supabase, booking.business_id);
+  const businessName = brand.name || 'Your contractor';
+  const safeName = escapeHtml(businessName);
+
   try {
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -418,13 +423,13 @@ async function sendDepositConfirmationEmail(supabase, booking) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com',
+        from: contractorFrom(businessName),
         to: fullBooking.customer_email,
         subject: 'Your deposit is confirmed - appointment scheduled',
         html: `<p>Hi ${fullBooking.customer_name?.split(' ')[0] || 'there'},</p>
 <p>Your 50% deposit has been received and your appointment is confirmed.</p>
 ${fullBooking.scheduled_pickup ? `<p><strong>Pickup:</strong> ${fullBooking.scheduled_pickup}</p>` : ''}
-<p>We'll be in touch with more details. Thank you for choosing Squatterz!</p>`,
+<p>We'll be in touch with more details. Thank you for choosing ${safeName}!</p>`,
       }),
     });
   } catch (e) {
@@ -444,6 +449,9 @@ async function sendFinalPaidReceiptEmail(supabase, booking) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return;
 
+  const brand = await businessBrandForId(supabase, booking.business_id);
+  const businessName = brand.name || 'Your contractor';
+
   try {
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -452,7 +460,7 @@ async function sendFinalPaidReceiptEmail(supabase, booking) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com',
+        from: contractorFrom(businessName),
         to: fullBooking.customer_email,
         subject: 'Payment received - thank you!',
         html: `<p>Hi ${fullBooking.customer_name?.split(' ')[0] || 'there'},</p>
@@ -473,7 +481,7 @@ async function handleCommercialInvoicePaymentPaid(supabase, invoice, invoicePaym
 
   const { data: job, error } = await supabase
     .from('jobs')
-    .select('id, status, stripe_invoice_id, stripe_deposit_payment_intent_id, deposit_confirmed_at')
+    .select('id, status, stripe_invoice_id, stripe_deposit_payment_intent_id, deposit_confirmed_at, properties(commercial_clients(business_id))')
     .eq('id', jobId)
     .single();
 
@@ -506,7 +514,7 @@ async function handleCommercialInvoicePaymentPaid(supabase, invoice, invoicePaym
           method: 'POST',
           headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            from: `Squatterz <${process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com'}>`,
+            from: contractorFrom((await businessBrandForId(supabase, job.properties?.commercial_clients?.business_id)).name),
             to: [adminEmail],
             subject: `Commercial deposit received - job ${jobId.slice(0, 8).toUpperCase()}`,
             html: `<p>Deposit confirmed for commercial job ${jobId}. Job is now scheduled.</p>

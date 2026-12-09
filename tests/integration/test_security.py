@@ -45,7 +45,7 @@ def test_injection_string_handled_safely(
     ("zip", "' OR 1=1; --"),
 ])
 def test_expansion_injection_safe(field, value, api):
-    payload = {"email": "valid@squatterz-test.com", field: value}
+    payload = {"email": "valid@example.com", field: value}
     r = api.post("/api/notify-expansion", json=payload)
     assert r.status_code in (200, 400)
     assert "Traceback" not in r.text

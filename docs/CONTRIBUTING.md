@@ -335,7 +335,7 @@ Phase 3 will add self-service onboarding.
 
 ### Why localStorage fallback for settings?
 
-- Existing Squatterz deployment has settings in localStorage only
+- The first deployment has settings in localStorage only
 - DB-first with localStorage fallback prevents data loss during migration
 - The fallback is temporary — remove once Tenant #1 confirms DB settings are correct
 
@@ -372,4 +372,4 @@ Phase 3 will add self-service onboarding.
 | **Anon key** | Supabase public key that enforces RLS. Used by the frontend. |
 | **RLS** | Row-Level Security — PostgreSQL feature that filters rows based on the authenticated user. |
 | **Idempotency key** | Client-generated unique string that prevents duplicate record creation on retry. |
-| **Slug** | URL-safe business identifier (e.g., `squatterz`). Used in public URLs. |
+| **Slug** | URL-safe business identifier (e.g., `northside`). Used in public URLs. |

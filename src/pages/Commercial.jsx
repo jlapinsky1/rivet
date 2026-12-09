@@ -114,7 +114,7 @@ const DOC_ITEMS = [
 
 const SCENARIO_STEPS = [
   { num: "1", title: "Request submitted", desc: "The coordinator opens the portal, attaches a photo from the dumpster area, and sets a deadline before the HOA walkthrough." },
-  { num: "2", title: "Estimate reviewed", desc: "Squatterz reviews the scope and sends a line-item estimate. The coordinator approves from their phone. No phone tag." },
+  { num: "2", title: "Estimate reviewed", desc: "The coordinator reviews the scope and sends a line-item estimate. The coordinator approves from their phone. No phone tag." },
   { num: "3", title: "Cleanup completed", desc: "Crew clears the mattresses using the gate code. No one needs to stay on-site." },
   { num: "4", title: "Documentation delivered", desc: "Before-and-after photos, completion notes, and a labeled invoice land in the portal the same day." },
 ];
@@ -174,9 +174,9 @@ const COMMERCIAL_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
       "address": {
         "@type": "PostalAddress",
@@ -187,21 +187,21 @@ const COMMERCIAL_JSON_LD = {
       },
       "areaServed": SERVICE_AREA_SUMMARY.map((c) => `${c}, GA`),
       "description": "Commercial property cleanup with a client portal for property managers across Northeast Georgia. Every job tracked with completion documentation.",
-      "logo": "https://gosquatterz.com/logo-squatterz.png",
-      "image": "https://gosquatterz.com/logo-squatterz.png",
+      "logo": "https://myrivet.io/logo.png",
+      "image": "https://myrivet.io/logo.png",
     },
     {
       "@type": "Service",
       "serviceType": "Commercial Property Cleanup",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Commercial Property Cleanup with Client Portal",
-      "url": "https://gosquatterz.com/",
+      "url": "https://myrivet.io/",
     },
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
       ],
     },
   ],
@@ -239,7 +239,7 @@ export default function Commercial() {
           content="Request apartment cleanouts, eviction cleanup, unit-turn debris removal, and recurring property cleanup across Northeast Georgia. Track every job, completion packet, and invoice in one free commercial portal."
         />
         <link rel="canonical" href={makeCanonical("/")} />
-        <meta property="og:title" content="Commercial Property Cleanup with Client Portal | Squatterz" />
+        <meta property="og:title" content="Commercial Property Cleanup with Client Portal " />
         <meta
           property="og:description"
           content="Every order tracked. Completion packets with photos. Free portal for multi-unit property managers across Northeast Georgia."
@@ -309,7 +309,7 @@ export default function Commercial() {
             <div className="lg:w-1/2 mt-10 lg:mt-0 flex justify-center lg:justify-end">
               <img
                 src="/trailer-hero.png"
-                alt="Squatterz commercial cleanup crew serving property managers in Northeast Georgia"
+                alt="Commercial cleanup crew serving property managers in Northeast Georgia"
                 style={{
                   display: "block",
                   width: "min(90%, 560px)",
@@ -331,7 +331,7 @@ export default function Commercial() {
               A cleanup crew with a system behind it
             </h2>
             <p className="mt-3 text-sm md:text-base text-white/50 leading-relaxed">
-              Squatterz combines real-world property cleanup with a client portal built for recurring property operations. Need someone to grab one item before an inspection? Planning a full turnover or recurring pickups across a portfolio? Every request, small or large, stays connected to the right property, estimate, completion record, and invoice.
+              The service combines real-world property cleanup with a client portal built for recurring property operations. Need someone to grab one item before an inspection? Planning a full turnover or recurring pickups across a portfolio? Every request, small or large, stays connected to the right property, estimate, completion record, and invoice.
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6">
@@ -409,7 +409,7 @@ export default function Commercial() {
                 Free portal + completion packet on every job
               </h2>
               <p className="text-white/50 text-base leading-relaxed">
-                Most haulers show up and leave. Squatterz ties every cleanup to your property account, with estimates, status updates, photo documentation, and invoices you can pull without chasing anyone.
+                Most haulers show up and leave. Every cleanup stays tied to your property account, with estimates, status updates, photo documentation, and invoices you can pull without chasing anyone.
               </p>
               <ul className="space-y-3">
                 {PORTAL_POINTS.map((item) => (

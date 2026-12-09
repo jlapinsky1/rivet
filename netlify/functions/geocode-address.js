@@ -19,7 +19,7 @@ async function geocodeAddress(address) {
   const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address.trim())}&format=json&limit=1`;
   const geoRes = await fetch(nominatimUrl, {
     headers: {
-      'User-Agent': 'Squatterz/1.0 (hello@gosquatterz.com)',
+      'User-Agent': 'AddressLookup/1.0',
       'Accept-Language': 'en',
     },
   });

@@ -3,6 +3,7 @@ import {
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
 import { calculateDepositCents } from './_shared/stripe.js';
+import { businessNameForId } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'GET') return errorResponse('Method not allowed', 405);
@@ -21,7 +22,7 @@ export default async function handler(req) {
         id, status, unit, description, estimate,
         quote_expires_at, deposit_confirmed_at,
         properties!inner(name, address,
-          commercial_clients!inner(company_name, contact_name)
+          commercial_clients!inner(company_name, contact_name, business_id)
         )
       `)
       .eq('quote_token_hash', tokenHash)
@@ -56,6 +57,7 @@ export default async function handler(req) {
       depositConfirmedAt: job.deposit_confirmed_at,
       companyName: job.properties.commercial_clients.company_name,
       contactName: job.properties.commercial_clients.contact_name,
+      businessName: (await businessNameForId(supabase, job.properties.commercial_clients.business_id)) || 'Your contractor',
     });
   } catch (e) {
     console.error('get-commercial-quote error:', e);

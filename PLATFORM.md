@@ -563,7 +563,7 @@ Set two environment variables in Netlify:
 
 ---
 
-## Squatterz Dispatch Interface
+## Dispatch Interface
 
 The Dispatch interface is a separate crew-facing view (`/dispatch`) giving field technicians a streamlined mobile-first experience for managing job status without access to the full admin panel.
 
@@ -993,7 +993,7 @@ booking_photos (new column)
 | `010_fix_approve_quote_atomic.sql` | Recreates `approve_quote_atomic` RPC with the `p_decision_context JSONB DEFAULT NULL` parameter that was missing from the original migration. Stores decision context on `quote_snapshots`. |
 | `011_fix_sessions_booking_fk.sql` | Changes `fk_sessions_booking` (`upload_sessions.consumed_by_booking → bookings`) from `ON DELETE RESTRICT` to `ON DELETE SET NULL`. This allows bookings to be deleted from the admin panel without a FK violation from the circular reference (`bookings.upload_session_id → upload_sessions`). |
 | `012_support_notes.sql` | `support_notes` table with `is_admin()` RLS policy. Powers the admin support note panel in the Completed booking view. |
-| `013_dispatch.sql` | Dispatch authentication (`dispatch_tokens`) and event log (`dispatch_events`). Required for the Squatterz Dispatch crew interface. |
+| `013_dispatch.sql` | Dispatch authentication (`dispatch_tokens`) and event log (`dispatch_events`). Required for the crew dispatch interface. |
 | `014_distance_fields.sql` | Adds `distance_miles` and `travel_minutes_one_way` to `bookings`. Populated by the `geocode-booking` Netlify function via Nominatim geocoding. |
 | `015_commercial_workflow.sql` | Extends the `jobs` table (originally created in migration 006) for a full quote→deposit→completion workflow. Expands the `status` CHECK constraint to include `pending_review`, `quote_sent`, and `awaiting_payment`; migrates any existing `'open'` rows to `'pending_review'`; adds Stripe payment columns (`stripe_customer_id`, `stripe_invoice_id`, `stripe_deposit_payment_intent_id`, `deposit_confirmed_at`, `financially_completed_at`); adds quote lifecycle columns (`quote_token_hash`, `quote_expires_at`, `quote_sent_at`, `quoted_at`); adds `admin_notes`; adds `submission` kind to the `job_photos.kind` CHECK constraint. |
 | `016_commercial_onboarding.sql` | Adds onboarding tracking columns to `commercial_clients`: `job_title`, `onboarding_status` (`in_progress` \| `complete`), `last_onboarding_step`, `attribution` JSONB (UTMs, referrer, landing page). Temporary continuation-token columns were included here and removed in 017. |
@@ -1130,7 +1130,7 @@ The commercial completion packet is currently delivered by email (before/after p
 
 The completion PDF (`residential-completion-pdf.js`) is a clean text-only document generated with pdfkit. It contains:
 
-- Header with booking reference (`RES-{8-char ID}`) and Squatterz branding
+- Header with booking reference (`RES-{8-char ID}`) and the contractor's name
 - Details grid: service address, completion date, crew/technician, booking reference
 - Work summary: items removed, volume estimate, completion notes, disposal notes
 - Invoice summary: approved quote, deposit paid, balance remaining/paid (final total shown if it differs from quote)

@@ -52,9 +52,9 @@ export async function ensureCommercialClient(supabase, userId, profile) {
 export async function sendCommercialJobEmails({
   supabase,
   resendKey,
-  fromEmail,
   adminEmail,
   siteUrl,
+  businessName,
   client,
   clientEmail,
   property,
@@ -68,6 +68,11 @@ export async function sendCommercialJobEmails({
   if (!resendKey) return;
 
   const shortId = `#${job.id.slice(0, 8).toUpperCase()}`;
+  const safeName = String(businessName || 'Your contractor')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const from = `${String(businessName || 'Your contractor').replace(/[<>"\r\n]/g, '').trim().slice(0, 80) || 'Your contractor'} <noreply@myrivet.io>`;
   const firstName = client.contact_name ? client.contact_name.split(' ')[0] : 'there';
   const emailPromises = [];
 
@@ -80,13 +85,13 @@ export async function sendCommercialJobEmails({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: `Squatterz <${fromEmail}>`,
+          from,
           to: [clientEmail],
           subject: `Request received - ${shortId}`,
           html: `
             <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
               <div style="text-align:center;margin-bottom:24px;">
-                <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+                <span style="font-size:20px;font-weight:900;">${safeName}</span>
                 <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
               </div>
               <h1 style="font-size:20px;font-weight:900;margin:0 0 12px;text-align:center;">Request received</h1>
@@ -127,7 +132,7 @@ export async function sendCommercialJobEmails({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: `Squatterz <${fromEmail}>`,
+          from,
           to: [adminEmail],
           subject: isNewAccount
             ? `New commercial account + estimate request ${shortId} - ${client.company_name || client.contact_name}`

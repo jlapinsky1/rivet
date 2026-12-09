@@ -226,7 +226,7 @@ The Python regression suite tests API contracts and database persistence. These 
 - [ ] Declined card `4000 0000 0000 9995` → slot stays reserved, customer can retry
 - [ ] `/invoice/:token/final` shows completion summary, before/after photos, Payment Element
 - [ ] Final payment → invoice.paid → financially_completed_at set
-- [ ] PDF download link works; PDF shows Squatterz branding, job details, work summary, and invoice breakdown (text-only, no embedded photos)
+- [ ] PDF download link works; PDF shows the contractor's name, job details, work summary, and invoice breakdown (text-only, no embedded photos)
 
 **Commercial portal (client-side):**
 - [ ] Portal login → dashboard renders correctly

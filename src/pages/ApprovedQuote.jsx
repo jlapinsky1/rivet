@@ -366,8 +366,7 @@ export default function ApprovedQuote() {
 
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">Squatterz</h1>
-          <p className="text-xs text-gray-400 tracking-widest uppercase">Junk Removal</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">{booking?.businessName || 'Your contractor'}</h1>
           <p className="text-gray-500 mt-3">
             Hi {booking?.customerName?.split(' ')[0] || 'there'}, here's your estimate
           </p>
@@ -564,7 +563,7 @@ export default function ApprovedQuote() {
         {/* Footer */}
         <div className="text-center pb-4">
           <p className="text-sm text-gray-700">
-            Thank you for considering <span className="font-semibold text-gray-900">Squatterz</span>.
+            Thank you for considering <span className="font-semibold text-gray-900">{booking?.businessName || 'your contractor'}</span>.
           </p>
         </div>
 

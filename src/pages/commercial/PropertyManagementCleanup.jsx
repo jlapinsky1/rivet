@@ -12,15 +12,15 @@ const PM_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "Service",
       "serviceType": "Property Management Cleanup",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Property Management Cleanup Services",
       "url": makeCanonical("/commercial/property-management-cleanup"),
@@ -28,7 +28,7 @@ const PM_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Property Management Cleanup", "item": makeCanonical("/commercial/property-management-cleanup") },
       ],
     },
@@ -109,7 +109,7 @@ export default function PropertyManagementCleanup() {
           content="Cleanup services for property managers across Northeast Georgia. Apartment cleanouts, eviction debris, unit turnovers, and bulk trash - documented on every job."
         />
         <link rel="canonical" href={makeCanonical("/commercial/property-management-cleanup")} />
-        <meta property="og:title" content="Property Management Cleanup Services | Squatterz Northeast GA" />
+        <meta property="og:title" content="Property Management Cleanup Services " />
         <meta
           property="og:description"
           content="One cleanup partner for every property you manage. Turnovers, eviction debris, bulk trash, and recurring service - Northeast Georgia property managers."

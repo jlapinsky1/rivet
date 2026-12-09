@@ -122,7 +122,7 @@ export default async function handler(req) {
           if (!customerId) {
             const customer = await stripe.customers.create({
               email: settings.email || `business-${biz.id}@platform.rivet`,
-              name: biz.name || 'Rivet Contractor',
+              name: biz.name || 'Your contractor',
               metadata: {
                 business_id: biz.id,
                 stripe_account_id: accountId,
@@ -153,7 +153,7 @@ export default async function handler(req) {
               customer: customerId,
               amount: differenceCents,
               currency: 'usd',
-              description: `Rivet platform fee adjustment (${periodLabel}) - $99 minimum less $${(totalFeeCents / 100).toFixed(2)} in transaction fees`,
+              description: `Platform fee adjustment (${periodLabel}) - $99 minimum less $${(totalFeeCents / 100).toFixed(2)} in transaction fees`,
             });
 
             // Create and send the invoice

@@ -55,7 +55,7 @@ def test_unknown_email_fails(base_url):
     import requests
     url = f"{os.environ['SUPABASE_URL']}/auth/v1/token?grant_type=password"
     r = requests.post(url, json={
-        "email": f"nonexistent-{uuid.uuid4()}@squatterz-test.com",
+        "email": f"nonexistent-{uuid.uuid4()}@example.com",
         "password": "somepassword",
     }, headers={
         "apikey": os.environ["SUPABASE_ANON_KEY"],
@@ -100,7 +100,7 @@ def test_signup_endpoint_accepts_valid_payload(api):
     We use a unique email guaranteed not to exist.
     Note: Resend email delivery is not verified in automated tests.
     """
-    test_email = f"test-signup-{uuid.uuid4().hex[:8]}@squatterz-test.com"
+    test_email = f"test-signup-{uuid.uuid4().hex[:8]}@example.com"
     r = api.post("/api/signup", json={
         "email": test_email,
         "password": "TestPass123!",
@@ -114,7 +114,7 @@ def test_signup_endpoint_accepts_valid_payload(api):
 
 def test_signup_short_password_rejected(api):
     r = api.post("/api/signup", json={
-        "email": f"test-{uuid.uuid4().hex[:8]}@squatterz-test.com",
+        "email": f"test-{uuid.uuid4().hex[:8]}@example.com",
         "password": "short",  # < 8 chars
         "contactName": "TEST",
     })
@@ -129,7 +129,7 @@ def test_signup_missing_email_rejected(api):
 
 
 def test_signup_missing_password_rejected(api):
-    r = api.post("/api/signup", json={"email": "test@squatterz-test.com"})
+    r = api.post("/api/signup", json={"email": "test@example.com"})
     assert r.status_code == 400
     assert "error" in r.json()
 
@@ -139,7 +139,7 @@ def test_signup_missing_password_rejected(api):
 def test_reset_password_unknown_email_returns_200(api):
     """Must not reveal whether the email exists."""
     r = api.post("/api/reset-password", json={
-        "email": f"nonexistent-{uuid.uuid4()}@squatterz-test.com",
+        "email": f"nonexistent-{uuid.uuid4()}@example.com",
     })
     assert r.status_code == 200
     assert r.json().get("success") is True

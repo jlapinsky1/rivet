@@ -223,8 +223,7 @@ export default async function handler(req) {
       },
     });
 
-    // Contractor identity for both request emails. The sending domain stays
-    // on MyRivet.io; RESEND_FROM_EMAIL is still the Squatterz address.
+    // Contractor identity for both request emails. Both send from noreply@myrivet.io.
     let businessName = 'Your contractor';
     let bizRow = null;
     if (businessId) {
@@ -416,7 +415,7 @@ function newQuoteRequestEmail({ businessName, accent, customerName, city, review
       <p style="color:#5c6b62;font-size:14px;line-height:1.6;margin:0 0 24px;">
         <strong style="color:#1a2b23;">${escapeHtml(customerName)}</strong> submitted a quote request${where}.
       </p>
-      <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:${accent};color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700;">Review in Rivet</a>
+      <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:${accent};color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700;">Review this request</a>
     </div>
   `;
 }

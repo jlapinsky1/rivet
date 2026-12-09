@@ -14,24 +14,24 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-export function buildDeclineEmailHtml({ firstName, contextLine, brand = 'residential', customMessage }) {
-  const subtitle = brand === 'commercial' ? 'Commercial Services' : 'We Haul It All';
+export function buildDeclineEmailHtml({ firstName, contextLine, businessName, phone, customMessage }) {
   const greeting = firstName ? `Hi ${escapeHtml(firstName)},` : 'Hi there,';
   const body = escapeHtml(customMessage || DEFAULT_MESSAGE).replace(/\n/g, '<br>');
+  const safeName = escapeHtml(businessName || 'Your contractor');
+  const phoneLine = phone
+    ? `<p style="color:rgba(255,255,255,0.45);font-size:13px;line-height:1.6;margin:0;text-align:center;">Questions? Call ${escapeHtml(phone)}.</p>`
+    : '';
 
   return `
     <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
       <div style="text-align:center;margin-bottom:24px;">
-        <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
-        <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">${subtitle}</div>
+        <span style="font-size:20px;font-weight:900;">${safeName}</span>
       </div>
       <h1 style="font-size:20px;font-weight:900;margin:0 0 16px;text-align:center;">Update on your request</h1>
       <p style="color:rgba(255,255,255,0.75);font-size:14px;line-height:1.6;margin:0 0 12px;">${greeting}</p>
       ${contextLine ? `<p style="color:rgba(255,255,255,0.55);font-size:13px;line-height:1.5;margin:0 0 16px;">Regarding: <strong style="color:#fff;">${escapeHtml(contextLine)}</strong></p>` : ''}
       <p style="color:rgba(255,255,255,0.65);font-size:14px;line-height:1.7;margin:0 0 24px;">${body}</p>
-      <p style="color:rgba(255,255,255,0.45);font-size:13px;line-height:1.6;margin:0;text-align:center;">
-        Questions? Call us at <a href="tel:+17706282877" style="color:#22c55e;text-decoration:none;">(770) 628-2877</a>.
-      </p>
+      ${phoneLine}
     </div>
   `;
 }
@@ -40,12 +40,12 @@ export async function sendDeclineEmail({
   to,
   firstName,
   contextLine,
-  brand = 'residential',
+  businessName,
+  phone,
   customMessage,
   subject,
 }) {
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
   if (!resendKey || !to) {
     return { sent: false, reason: !resendKey ? 'RESEND_API_KEY not configured' : 'No recipient email' };
   }
@@ -57,10 +57,10 @@ export async function sendDeclineEmail({
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: `Squatterz <${fromEmail}>`,
+      from: `${String(businessName || 'Your contractor').replace(/[<>"\r\n]/g, '').trim().slice(0, 80) || 'Your contractor'} <noreply@myrivet.io>`,
       to: [to],
-      subject: subject || 'Update on your Squatterz request',
-      html: buildDeclineEmailHtml({ firstName, contextLine, brand, customMessage }),
+      subject: subject || 'Update on your request',
+      html: buildDeclineEmailHtml({ firstName, contextLine, businessName, phone, customMessage }),
     }),
   });
 

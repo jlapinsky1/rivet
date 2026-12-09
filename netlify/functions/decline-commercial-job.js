@@ -3,6 +3,7 @@ import {
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
 import { sendDeclineEmail } from './_shared/declineEmail.js';
+import { businessBrandForId } from './_shared/contractorMail.js';
 
 const DECLINABLE_STATUSES = ['pending_review', 'quote_sent', 'awaiting_payment'];
 
@@ -67,13 +68,15 @@ export default async function handler(req) {
       job.unit ? `Unit ${job.unit}` : null,
     ].filter(Boolean).join(' - ');
 
+    const brand = await businessBrandForId(supabase, client.business_id);
     const emailResult = await sendDeclineEmail({
       to: clientEmail,
       firstName: client.contact_name?.split(' ')[0],
       contextLine: propertyLabel || job.properties.address,
-      brand: 'commercial',
+      businessName: brand.name,
+      phone: brand.phone,
       customMessage: reason || undefined,
-      subject: 'Update on your commercial service request',
+      subject: 'Update on your request',
     });
 
     await supabase.from('audit_log').insert({

@@ -12,15 +12,15 @@ const TURNOVER_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "Service",
       "serviceType": "Unit Turnover Cleanout",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Unit Turnover Cleanout Service for Property Managers",
       "url": makeCanonical("/commercial/unit-turnover-cleanout"),
@@ -28,7 +28,7 @@ const TURNOVER_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Unit Turnover Cleanout", "item": makeCanonical("/commercial/unit-turnover-cleanout") },
       ],
     },
@@ -95,7 +95,7 @@ export default function UnitTurnoverCleanout() {
           content="Unit turnover cleanout for apartment managers and landlords in Northeast Georgia. Furniture, appliances, and debris removed - documentation on every job."
         />
         <link rel="canonical" href={makeCanonical("/commercial/unit-turnover-cleanout")} />
-        <meta property="og:title" content="Unit Turnover Cleanout Service | Squatterz Northeast GA" />
+        <meta property="og:title" content="Unit Turnover Cleanout Service " />
         <meta
           property="og:description"
           content="Clear turnover units fast. Submit a work order, approve the estimate, and we'll handle the rest - with photos and invoice included."

@@ -10,6 +10,7 @@
 
 import { getStripeClient, ikey } from './stripe.js';
 import { generateToken, sha256 } from './supabase.js';
+import { businessBrandForId, contractorFrom, escapeHtml } from './contractorMail.js';
 
 /**
  * Write a revenue-only actual_outcomes row for the work_item linked to this booking.
@@ -296,10 +297,12 @@ export async function runCompleteJob({
 
           // Step 9: Send customer email (only when token was just created)
           if (booking.customer_email) {
+            const brand = await businessBrandForId(supabase, businessId);
             finalPaymentLinkSent = await sendCompletionAndFinalPaymentEmail(
               booking,
               rawPaymentToken,
-              amountRemainingCents
+              amountRemainingCents,
+              brand.name
             );
           }
         } else {
@@ -328,14 +331,15 @@ export async function runCompleteJob({
   };
 }
 
-export async function sendCompletionAndFinalPaymentEmail(booking, rawPaymentToken, amountRemainingCents) {
+export async function sendCompletionAndFinalPaymentEmail(booking, rawPaymentToken, amountRemainingCents, businessName) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return false;
 
-  const baseUrl = process.env.URL || 'https://squatterz.com';
+  const baseUrl = process.env.URL || 'https://myrivet.io';
   const finalPageUrl = `${baseUrl}/invoice/${rawPaymentToken}/final`;
   const remainingDollars = (amountRemainingCents / 100).toFixed(2);
   const firstName = booking.customer_name?.split(' ')[0] || 'there';
+  const safeName = escapeHtml(businessName || 'Your contractor');
 
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -345,7 +349,7 @@ export async function sendCompletionAndFinalPaymentEmail(booking, rawPaymentToke
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from:    process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com',
+        from:    contractorFrom(businessName),
         to:      booking.customer_email,
         subject: 'Your job is complete: view photos and pay the remaining balance',
         html: `<p>Hi ${firstName},</p>
@@ -353,7 +357,7 @@ export async function sendCompletionAndFinalPaymentEmail(booking, rawPaymentToke
 <p>Click the link below to view your completion report (including before &amp; after photos) and pay the remaining balance of <strong>$${remainingDollars}</strong>.</p>
 <p><a href="${finalPageUrl}" style="background:#22c55e;color:#000;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">View Job Report &amp; Pay $${remainingDollars}</a></p>
 <p>This link is secure and expires in 7 days.</p>
-<p>Thank you for choosing Squatterz!</p>`,
+<p>Thank you for choosing ${safeName}!</p>`,
       }),
     });
     return res.ok;

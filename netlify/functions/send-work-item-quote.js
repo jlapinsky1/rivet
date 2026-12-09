@@ -144,7 +144,7 @@ export default async function handler(req) {
 
 async function sendQuoteEmail({ customerName, customerEmail, title, approvedPrice, quoteUrl, businessName, message, expiresAt }) {
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
+  const fromEmail = 'noreply@myrivet.io';
   if (!resendKey) return { error: 'RESEND_API_KEY not configured' };
   if (!customerEmail) return { error: 'No customer email on file' };
 

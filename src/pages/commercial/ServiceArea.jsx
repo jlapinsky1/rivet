@@ -12,9 +12,9 @@ const SERVICE_AREA_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
       "areaServed": [
         { "@type": "City", "name": "Hoschton", "containedIn": { "@type": "State", "name": "Georgia" } },
@@ -36,7 +36,7 @@ const SERVICE_AREA_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Service Area", "item": makeCanonical("/commercial/service-area") },
       ],
     },
@@ -78,10 +78,10 @@ export default function ServiceArea() {
         <title>{makeTitle("Service Area - Northeast Georgia Junk Removal")}</title>
         <meta
           name="description"
-          content="Squatterz serves property managers across Northeast Georgia - Gainesville, Hoschton, Braselton, Buford, Lawrenceville, and surrounding communities."
+          content="Service covers property managers across Northeast Georgia - Gainesville, Hoschton, Braselton, Buford, Lawrenceville, and surrounding communities."
         />
         <link rel="canonical" href={makeCanonical("/commercial/service-area")} />
-        <meta property="og:title" content="Service Area - Northeast Georgia Junk Removal | Squatterz" />
+        <meta property="og:title" content="Service Area - Northeast Georgia Junk Removal " />
         <meta
           property="og:description"
           content="Commercial junk removal and property cleanup serving Hall, Jackson, Gwinnett, Barrow, Forsyth, and Dawson counties in Northeast Georgia."

@@ -4,7 +4,7 @@
 
 This document describes the full system architecture for **Rivet** — a multi-tenant operations and profitability platform for service businesses. *Better jobs. Better margins.*
 
-Rivet helps service business owners (junk removal, handyman, and future verticals) make data-driven decisions about which jobs to take, track profitability goals, manage the full job lifecycle, and get paid. The first tenant is Squatterz Junk Removal.
+Rivet helps service business owners (junk removal, handyman, and future verticals) make data-driven decisions about which jobs to take, track profitability goals, manage the full job lifecycle, and get paid. The first tenant is a junk-removal business.
 
 ---
 
@@ -294,7 +294,7 @@ rivet/
 │   ├── pages/                        # Route-level page components
 │   │   ├── VerticalQuoteForm.jsx     #   Config-driven quote request form
 │   │   ├── HostedQuoteForm.jsx       #   /request/:slug route (fetches config)
-│   │   ├── BookingFlow.jsx           #   Thin wrapper (Squatterz defaults)
+│   │   ├── BookingFlow.jsx           #   Thin wrapper (junk-removal defaults)
 │   │   ├── Dashboard.jsx             #   Legacy admin dashboard
 │   │   ├── CommercialAdminPage.jsx   #   Commercial admin queue
 │   │   ├── PortalStart.jsx           #   Commercial estimate wizard
@@ -386,7 +386,7 @@ Stored in `businesses.settings.quoteFormConfig` (JSONB — no migration needed):
     notifyEmail: null,                 // Defaults to owner's auth email
   },
   branding: {
-    tagline: "",                       // e.g. "We Haul It All"
+    tagline: "",                       // e.g. "Licensed and insured"
     accentColor: "#22c55e",            // CTA buttons, progress bar
     phone: null,                       // Form header phone number
     ctaText: "Get Free Estimate",      // Submit button text
@@ -429,7 +429,7 @@ Operators can change display **labels** and **subtitles** but never the values t
 | `src/utils/quoteFormConfig.js` | Default config factory, `mergeQuoteFormConfig()`, locked value constants |
 | `src/pages/VerticalQuoteForm.jsx` | Config-driven form (~1100 lines), accepts `{ config, businessName, businessSlug }` |
 | `src/pages/HostedQuoteForm.jsx` | Route handler for `/request/:slug`, fetches config, handles loading/404/unpublished |
-| `src/pages/BookingFlow.jsx` | Thin wrapper — renders `VerticalQuoteForm` with Squatterz defaults |
+| `src/pages/BookingFlow.jsx` | Thin wrapper — renders `VerticalQuoteForm` with junk-removal defaults |
 | `netlify/functions/get-business-config.js` | Public API: returns safe subset of business config (no pricing/engine data) |
 | `src/admin/screens.tsx` | "Quote Form" settings section in Rivet admin |
 

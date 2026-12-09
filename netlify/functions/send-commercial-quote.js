@@ -6,11 +6,12 @@ import {
   getStripeClient, getOrCreateCommercialStripeCustomer,
   toCents, ikey,
 } from './_shared/stripe.js';
+import { businessNameForId, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
-async function sendQuoteEmail({ contactName, email, propertyName, unit, estimate, depositAmount, quoteUrl, expiresAt }) {
+async function sendQuoteEmail({ contactName, email, propertyName, unit, estimate, depositAmount, quoteUrl, expiresAt, businessName }) {
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
   if (!resendKey || !email) return;
+  const safeName = escapeHtml(businessName || 'Your contractor');
 
   const firstName = contactName ? contactName.split(' ')[0] : 'there';
   const fmt = n => `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -20,13 +21,13 @@ async function sendQuoteEmail({ contactName, email, propertyName, unit, estimate
     method: 'POST',
     headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: `Squatterz <${fromEmail}>`,
+      from: contractorFrom(businessName),
       to: [email],
       subject: `Your estimate is ready - ${propertyName}${unit ? ` Unit ${unit}` : ''}`,
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
           <div style="text-align:center;margin-bottom:24px;">
-            <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+            <span style="font-size:20px;font-weight:900;">${safeName}</span>
             <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
           </div>
           <h1 style="font-size:20px;font-weight:900;margin:0 0 8px;text-align:center;">Your estimate is ready, ${firstName}!</h1>
@@ -83,7 +84,7 @@ export default async function handler(req) {
       .select(`
         id, status, unit, description, stripe_invoice_id, stripe_customer_id,
         properties!inner(name, address,
-          commercial_clients!inner(company_name, contact_name, user_id)
+          commercial_clients!inner(company_name, contact_name, user_id, business_id)
         )
       `)
       .eq('id', jobId)
@@ -170,6 +171,9 @@ export default async function handler(req) {
     const siteUrl = process.env.URL || '';
     const quoteUrl = `${siteUrl}/commercial/quote/${rawToken}`;
     const depositAmount = Number(estimate) / 2;
+    const businessName = mailDisplayName(
+      await businessNameForId(supabase, job.properties.commercial_clients.business_id)
+    ) || 'Your contractor';
 
     await sendQuoteEmail({
       contactName: job.properties.commercial_clients.contact_name,
@@ -180,6 +184,7 @@ export default async function handler(req) {
       depositAmount,
       quoteUrl,
       expiresAt,
+      businessName,
     });
 
     return jsonResponse({ success: true, quoteToken: rawToken });

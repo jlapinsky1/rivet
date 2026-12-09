@@ -12,15 +12,15 @@ const BULK_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "Service",
       "serviceType": "Bulk Trash Removal",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Bulk Trash Removal for Apartments and Commercial Properties",
       "url": makeCanonical("/commercial/bulk-trash-removal"),
@@ -28,7 +28,7 @@ const BULK_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Bulk Trash Removal", "item": makeCanonical("/commercial/bulk-trash-removal") },
       ],
     },
@@ -86,7 +86,7 @@ export default function BulkTrashRemoval() {
           content="Bulk trash removal for apartments and commercial properties in Northeast Georgia. Dumpster overflow, illegal dumping, hallway furniture - cleared fast."
         />
         <link rel="canonical" href={makeCanonical("/commercial/bulk-trash-removal")} />
-        <meta property="og:title" content="Bulk Trash Removal for Property Managers | Squatterz" />
+        <meta property="og:title" content="Bulk Trash Removal for Property Managers " />
         <meta
           property="og:description"
           content="Dumpster overflow, common-area furniture, illegal dumping - we remove bulk trash from apartment communities and commercial properties across Northeast Georgia."

@@ -1,6 +1,7 @@
 import {
   getServiceClient, sha256, jsonResponse, errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForId } from './_shared/contractorMail.js';
 import { getStripeClient, getPaymentSummaryDTO } from './_shared/stripe.js';
 
 export default async function handler(req) {
@@ -38,7 +39,7 @@ export default async function handler(req) {
     const { data: booking, error: bookingErr } = await supabase
       .from('bookings')
       .select(
-        'id, status, full_address, quantity, description, approved_quote, ' +
+        'id, business_id, status, full_address, quantity, description, approved_quote, ' +
         'stripe_invoice_id, stripe_final_payment_intent_id, financially_completed_at'
       )
       .eq('id', bookingId)
@@ -124,7 +125,8 @@ export default async function handler(req) {
       }
     }
 
-    const baseUrl = process.env.URL || 'https://squatterz.com';
+    const baseUrl = process.env.URL || 'https://myrivet.io';
+    const businessName = (await businessNameForId(supabase, booking.business_id)) || 'Your contractor';
 
     return jsonResponse({
       booking: {
@@ -134,6 +136,7 @@ export default async function handler(req) {
         description: booking.description,
         approvedQuote: booking.approved_quote,
         financiallyCompletedAt: booking.financially_completed_at,
+        businessName,
       },
       completion: {
         completedAt: completion.completed_at,

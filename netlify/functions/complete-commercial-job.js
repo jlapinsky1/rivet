@@ -3,14 +3,15 @@ import {
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
 import { getStripeClient } from './_shared/stripe.js';
+import { businessNameForId, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 async function sendCompletionEmail({
   email, contactName, companyName, propertyName, unit,
-  completionNotes, itemsRemoved, photos, estimate, hostedInvoiceUrl, siteUrl,
+  completionNotes, itemsRemoved, photos, estimate, hostedInvoiceUrl, siteUrl, businessName,
 }) {
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
   if (!resendKey || !email) return;
+  const safeName = escapeHtml(businessName || 'Your contractor');
 
   const firstName = contactName ? contactName.split(' ')[0] : 'there';
   const beforePhotos = photos.filter(p => p.kind === 'before');
@@ -31,13 +32,13 @@ async function sendCompletionEmail({
     method: 'POST',
     headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: `Squatterz <${fromEmail}>`,
+      from: contractorFrom(businessName),
       to: [email],
       subject: `Job complete - ${propertyName}${unit ? ` Unit ${unit}` : ''}`,
       html: `
         <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
           <div style="text-align:center;margin-bottom:24px;">
-            <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+            <span style="font-size:20px;font-weight:900;">${safeName}</span>
             <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
           </div>
           <h1 style="font-size:20px;font-weight:900;margin:0 0 8px;text-align:center;">Job Complete!</h1>
@@ -96,7 +97,7 @@ export default async function handler(req) {
       .select(`
         id, status, unit, estimate, stripe_invoice_id,
         properties!inner(name, address,
-          commercial_clients!inner(company_name, contact_name, user_id)
+          commercial_clients!inner(company_name, contact_name, user_id, business_id)
         ),
         job_photos(id, kind, storage_path)
       `)
@@ -164,10 +165,15 @@ export default async function handler(req) {
       }
     }
 
+    const businessName = mailDisplayName(
+      await businessNameForId(supabase, job.properties.commercial_clients.business_id)
+    ) || 'Your contractor';
+
     await sendCompletionEmail({
       email: clientEmail,
       contactName: job.properties.commercial_clients.contact_name,
       companyName: job.properties.commercial_clients.company_name,
+      businessName,
       propertyName: job.properties.name,
       unit: job.unit,
       completionNotes,

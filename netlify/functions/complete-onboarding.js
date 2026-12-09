@@ -4,6 +4,7 @@ import {
   jsonResponse,
   errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForUser, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -67,9 +68,10 @@ export default async function handler(req) {
 
     // Send emails
     const resendKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@gosquatterz.com';
     const adminEmail = process.env.ADMIN_EMAIL;
-    const siteUrl = process.env.URL || 'https://gosquatterz.com';
+    const siteUrl = process.env.URL || 'https://myrivet.io';
+    const businessName = mailDisplayName(await businessNameForUser(supabase, user.id)) || 'Your contractor';
+    const safeName = escapeHtml(businessName);
 
     const { data: { user: authUser } } = await supabase.auth.admin.getUserById(user.id);
     const clientEmail = authUser?.email;
@@ -90,13 +92,13 @@ export default async function handler(req) {
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              from: `Squatterz <${fromEmail}>`,
+              from: contractorFrom(businessName),
               to: [clientEmail],
               subject: `Work order submitted - ${shortId}`,
               html: `
                 <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
                   <div style="text-align:center;margin-bottom:24px;">
-                    <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+                    <span style="font-size:20px;font-weight:900;">${safeName}</span>
                     <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
                   </div>
                   <h1 style="font-size:20px;font-weight:900;margin:0 0 12px;text-align:center;">Request received</h1>
@@ -130,9 +132,6 @@ export default async function handler(req) {
                       View in Client Portal &rarr;
                     </a>
                   </div>
-                  <p style="color:rgba(255,255,255,0.3);font-size:12px;text-align:center;">
-                    Questions? Call <a href="tel:7706282877" style="color:#22c55e;">(770) 628-2877</a>
-                  </p>
                 </div>
               `,
             }),
@@ -150,7 +149,7 @@ export default async function handler(req) {
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              from: `Squatterz <${fromEmail}>`,
+              from: contractorFrom(businessName),
               to: [adminEmail],
               subject: `New commercial account + work order ${shortId} - ${client.company_name || client.contact_name}`,
               html: `

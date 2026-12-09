@@ -147,7 +147,7 @@ export default function CommercialQuotePage() {
           <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center">
             <Trash2 className="w-4 h-4 text-[#0a0f0d]" />
           </div>
-          <span className="font-black tracking-widest text-xs uppercase">Squatterz</span>
+          <span className="font-black tracking-tight text-sm">{quote?.businessName || 'Your contractor'}</span>
         </div>
         <span className="text-[#22c55e] text-xs font-semibold uppercase tracking-widest">Commercial</span>
       </header>

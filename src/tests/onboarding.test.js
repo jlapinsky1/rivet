@@ -326,7 +326,7 @@ describe('PortalStart - final step double-submit protection', () => {
 
 describe('Attribution capture', () => {
   it('sets landing_page to the current wizard URL, not document.referrer', () => {
-    const mockHref = 'https://gosquatterz.com/portal/start?utm_source=google&utm_medium=cpc';
+    const mockHref = 'https://myrivet.io/portal/start?utm_source=google&utm_medium=cpc';
     const referrer = 'https://google.com/search?q=junk+removal';
     const search = '?utm_source=google&utm_medium=cpc';
 

@@ -14,7 +14,7 @@ def _next_id() -> str:
 
 
 def make_email(test_run_id: str) -> str:
-    return f"test-{test_run_id}-{uuid.uuid4().hex[:6]}@squatterz-test.com"
+    return f"test-{test_run_id}-{uuid.uuid4().hex[:6]}@example.com"
 
 
 def make_zip() -> str:

@@ -394,7 +394,7 @@ export default function FinalPaymentPage() {
         )}
 
         <div className="text-center pb-4">
-          <p className="text-sm text-gray-500">Thank you for choosing Squatterz!</p>
+          <p className="text-sm text-gray-500">Thank you for choosing {pageData?.booking?.businessName || 'your contractor'}!</p>
         </div>
       </div>
     </div>

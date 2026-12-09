@@ -78,7 +78,7 @@ export default async function handler(req) {
     const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(booking.full_address)}&format=json&limit=1`;
     const geoRes = await fetch(nominatimUrl, {
       headers: {
-        'User-Agent': 'Squatterz/1.0 (hello@gosquatterz.com)',
+        'User-Agent': 'AddressLookup/1.0',
         'Accept-Language': 'en',
       },
     });

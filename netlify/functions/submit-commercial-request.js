@@ -6,6 +6,7 @@ import {
   errorResponse,
 } from './_shared/supabase.js';
 import { sendCommercialJobEmails, linkUploadSessionPhotos, ensureCommercialClient } from './_shared/commercialRequest.js';
+import { businessNameForUser, mailDisplayName } from './_shared/contractorMail.js';
 
 function buildPropertyNotes({ propType, propUnits, propNotes }) {
   return [
@@ -219,17 +220,17 @@ export default async function handler(req) {
         .eq('id', clientId);
 
       const resendKey = process.env.RESEND_API_KEY;
-      const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@gosquatterz.com';
       const adminEmail = process.env.ADMIN_EMAIL;
-      const siteUrl = process.env.URL || 'https://gosquatterz.com';
+      const siteUrl = process.env.URL || 'https://myrivet.io';
+      const businessName = mailDisplayName(await businessNameForUser(supabase, user.id)) || 'Your contractor';
 
       try {
         await sendCommercialJobEmails({
           supabase,
           resendKey,
-          fromEmail,
           adminEmail,
           siteUrl,
+          businessName,
           client,
           clientEmail: normalizedEmail,
           property,

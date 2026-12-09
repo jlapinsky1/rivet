@@ -222,7 +222,7 @@ async function sendQuoteAcceptedNotification(supabase, { businessId, workItemId,
     }
     if (!notifyEmail) return;
 
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
+    const fromEmail = 'noreply@myrivet.io';
     const price = `$${Number(approvedPrice || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
     const adminUrl = `${process.env.URL || process.env.SITE_URL || 'https://myrivet.io'}/admin`;
 
@@ -242,7 +242,7 @@ async function sendQuoteAcceptedNotification(supabase, { businessId, workItemId,
             <p style="margin:0 0 8px;color:#374151;"><strong>${customerName || 'A customer'}</strong> accepted the quote for <strong>${title}</strong>.</p>
             <p style="margin:0 0 16px;color:#374151;">Approved amount: <strong>${price}</strong></p>
             <p style="margin:0;">
-              <a href="${adminUrl}" style="display:inline-block;background:#2e7d5a;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;">Open Rivet Admin</a>
+              <a href="${adminUrl}" style="display:inline-block;background:#2e7d5a;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;">Open dashboard</a>
             </p>
             <p style="margin:14px 0 0;color:#6b7280;font-size:12px;">Work item #${workItemId}</p>
           </div>

@@ -2,27 +2,6 @@
   command = "npm run build"
   publish = "dist"
 
-# Old Squatterz URLs → /b/squatterz prefix
-[[redirects]]
-  from = "/commercial"
-  to = "/b/squatterz"
-  status = 301
-
-[[redirects]]
-  from = "/commercial/"
-  to = "/b/squatterz"
-  status = 301
-
-[[redirects]]
-  from = "/commercial/:subpage"
-  to = "/b/squatterz/:subpage"
-  status = 301
-
-[[redirects]]
-  from = "/book"
-  to = "/b/squatterz"
-  status = 301
-
 # SPA fallback - must be last
 [[redirects]]
   from = "/*"

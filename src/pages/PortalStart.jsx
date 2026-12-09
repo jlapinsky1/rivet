@@ -433,7 +433,7 @@ export default function PortalStart() {
               <Trash2 className="w-4 h-4 text-[#0a0f0d]" />
             </div>
             <div className="leading-none">
-              <span className="text-white font-black tracking-widest text-xs uppercase">Squatterz</span>
+              <span className="text-white font-black tracking-widest text-xs uppercase">Client Portal</span>
               <div className="text-[#22c55e] text-[8px] tracking-[0.2em] font-semibold uppercase mt-0.5">Commercial</div>
             </div>
           </Link>
@@ -726,7 +726,7 @@ export default function PortalStart() {
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 accent-[#22c55e]" />
                   <span className="text-xs text-white/45 leading-relaxed">
-                    I agree to create a Squatterz commercial portal account and submit this estimate request for review.
+                    I agree to create an account and submit this estimate request for review.
                   </span>
                 </label>
               </div>

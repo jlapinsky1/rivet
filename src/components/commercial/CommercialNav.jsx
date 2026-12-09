@@ -14,11 +14,8 @@ export default function CommercialNav() {
           </div>
           <div className="leading-none">
             <span className="text-white font-black tracking-widest text-sm uppercase">
-              Squatterz
-            </span>
-            <div className="text-[#22c55e] text-[9px] tracking-[0.2em] font-semibold uppercase mt-0.5">
               Commercial
-            </div>
+            </span>
           </div>
         </Link>
 

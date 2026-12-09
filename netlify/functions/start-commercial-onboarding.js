@@ -5,6 +5,7 @@ import {
   jsonResponse,
   errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForUser, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -96,9 +97,10 @@ export default async function handler(req) {
     // The link is good for the default Supabase OTP lifetime (1 hour by default).
     // No custom token hash is stored in the database.
     const resendKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@gosquatterz.com';
-    const siteUrl = process.env.URL || 'https://gosquatterz.com';
+    const siteUrl = process.env.URL || 'https://myrivet.io';
     const firstName = name.split(' ')[0];
+    const businessName = mailDisplayName(await businessNameForUser(supabase, user.id)) || 'Your contractor';
+    const safeName = escapeHtml(businessName);
 
     if (resendKey) {
       let resumeLink = `${siteUrl}/portal/start`;
@@ -123,19 +125,19 @@ export default async function handler(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: `Squatterz <${fromEmail}>`,
+          from: contractorFrom(businessName),
           to: [email],
-          subject: 'Continue setting up your Squatterz account',
+          subject: 'Continue setting up your account',
           html: `
             <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
               <div style="text-align:center;margin-bottom:24px;">
-                <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+                <span style="font-size:20px;font-weight:900;">${safeName}</span>
                 <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
               </div>
               <h1 style="font-size:20px;font-weight:900;margin:0 0 12px;text-align:center;">Your account is ready</h1>
               <p style="color:rgba(255,255,255,0.55);font-size:14px;line-height:1.6;margin:0 0 24px;text-align:center;">
                 Hi ${firstName},<br><br>
-                Your Squatterz commercial account has been created. Use the link below to pick up where you left off and submit your first work order.
+                Your account with ${safeName} has been created. Use the link below to pick up where you left off and submit your first work order.
               </p>
               <div style="text-align:center;margin-bottom:24px;">
                 <a href="${resumeLink}"

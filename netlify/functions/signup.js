@@ -2,6 +2,7 @@ import {
   getServiceClient, getClientIp, checkRateLimit,
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForUser, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -42,11 +43,12 @@ export default async function handler(req) {
     const confirmationUrl = data?.properties?.action_link;
     if (!confirmationUrl) return errorResponse('Failed to generate confirmation link', 500);
 
+    const businessName = mailDisplayName(await businessNameForUser(supabase, data.user?.id)) || 'Your contractor';
+    const safeName = escapeHtml(businessName);
+
     // Send confirmation email via Resend
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) return errorResponse('Email service not configured', 500);
-
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
 
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -55,19 +57,19 @@ export default async function handler(req) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `Squatterz <${fromEmail}>`,
+        from: contractorFrom(businessName),
         to: [email],
-        subject: 'Confirm your Squatterz account',
+        subject: 'Confirm your account',
         html: `
           <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
             <div style="text-align:center;margin-bottom:32px;">
-              <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+              <span style="font-size:20px;font-weight:900;">${safeName}</span>
               <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Client Portal</div>
             </div>
             <h1 style="font-size:22px;font-weight:900;margin:0 0 12px;">Confirm your email</h1>
             <p style="color:rgba(255,255,255,0.55);font-size:14px;line-height:1.6;margin:0 0 28px;">
               Hi${contactName ? ` ${contactName}` : ''},<br><br>
-              Click the button below to confirm your email and activate your Squatterz commercial account.
+              Click the button below to confirm your email and activate your account with ${safeName}.
             </p>
             <a href="${confirmationUrl}" style="display:inline-block;background:#22c55e;color:#000;font-weight:700;font-size:15px;padding:14px 32px;border-radius:10px;text-decoration:none;">
               Confirm my account

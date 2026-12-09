@@ -1,6 +1,7 @@
 import {
   getServiceClient, verifyAdmin, sha256, errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForId } from './_shared/contractorMail.js';
 import PDFDocument from 'pdfkit';
 
 export default async function handler(req) {
@@ -47,7 +48,7 @@ export default async function handler(req) {
   // ── Load booking ───────────────────────────────────────────────────────────
   const { data: booking, error: bookingErr } = await supabase
     .from('bookings')
-    .select('id, full_address, approved_quote, customer_name')
+    .select('id, business_id, full_address, approved_quote, customer_name')
     .eq('id', resolvedBookingId)
     .single();
 
@@ -81,12 +82,13 @@ export default async function handler(req) {
   const col2 = 50 + pw / 2;
 
   const bookingRef = `RES-${resolvedBookingId.slice(0, 8).toUpperCase()}`;
+  const businessName = (await businessNameForId(supabase, booking.business_id)) || 'Your contractor';
 
   // ── Header ────────────────────────────────────────────────────────────────
   doc.fontSize(20).fillColor(dark).font('Helvetica-Bold')
     .text('Completion Report', col1, 50);
   doc.fontSize(10).fillColor(gray).font('Helvetica')
-    .text(`Squatterz LLC  |  Reference #${bookingRef}`, col1, 76);
+    .text(`${businessName}  |  Reference #${bookingRef}`, col1, 76);
 
   doc.moveTo(col1, 96).lineTo(col1 + pw, 96).lineWidth(1).strokeColor('#e5e7eb').stroke();
 
@@ -187,7 +189,7 @@ export default async function handler(req) {
   y += 10;
   const genDate = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   doc.fontSize(8).fillColor(gray).font('Helvetica')
-    .text(`Squatterz LLC  |  Generated ${genDate}`, col1, y, { width: pw, align: 'center' });
+    .text(`${businessName}  |  Generated ${genDate}`, col1, y, { width: pw, align: 'center' });
 
   doc.end();
 
@@ -199,7 +201,7 @@ export default async function handler(req) {
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="Squatterz-${bookingRef}.pdf"`,
+      'Content-Disposition': `attachment; filename="Completion-${bookingRef}.pdf"`,
     },
   });
 }

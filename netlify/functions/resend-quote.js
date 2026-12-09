@@ -11,6 +11,7 @@ import {
   getServiceClient, verifyAdmin, generateToken, sha256,
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
+import { businessNameForId, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -113,7 +114,8 @@ export default async function handler(req) {
     const siteUrl = process.env.URL || '';
     const quoteUrl = `${siteUrl}/quote/${rawToken}`;
     const resendKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
+    const businessName = mailDisplayName(await businessNameForId(supabase, booking.business_id)) || 'Your contractor';
+    const safeName = escapeHtml(businessName);
 
     if (resendKey) {
       const firstName = booking.customer_name ? booking.customer_name.split(' ')[0] : 'there';
@@ -126,14 +128,13 @@ export default async function handler(req) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: `Squatterz <${fromEmail}>`,
+          from: contractorFrom(businessName),
           to: [booking.customer_email],
           subject: `Your junk removal quote - ${priceFormatted}`,
           html: `
             <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
               <div style="text-align:center;margin-bottom:32px;">
-                <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
-                <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">We Haul It All</div>
+                <span style="font-size:20px;font-weight:900;">${safeName}</span>
               </div>
               <h1 style="font-size:22px;font-weight:900;margin:0 0 12px;">Your quote is ready, ${firstName}!</h1>
               <p style="color:rgba(255,255,255,0.55);font-size:14px;line-height:1.6;margin:0 0 8px;">
@@ -155,7 +156,7 @@ export default async function handler(req) {
               </div>
               <p style="color:rgba(255,255,255,0.3);font-size:12px;line-height:1.5;text-align:center;">
                 This link replaces any previously sent quote link.<br>
-                Questions? Call us at (813) 555-0123.
+                Reply to this email with any questions.
               </p>
             </div>
           `,

@@ -128,7 +128,7 @@ export default async function handler(req) {
       .eq('business_id', businessId);
 
     const businessName = biz?.name || 'Your contractor';
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
+    const fromEmail = 'noreply@myrivet.io';
     const resendKey = process.env.RESEND_API_KEY;
     const paymentFormatted = `$${(amountCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

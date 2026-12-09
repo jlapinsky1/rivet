@@ -28,15 +28,15 @@ const JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      name: "Squatterz LLC",
-      url: "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      name: "Commercial cleanup",
+      url: "https://myrivet.io",
       telephone: "+17706282877",
     },
     {
       "@type": "Service",
       serviceType: "Illegal Dumping Removal",
-      provider: { "@id": "https://gosquatterz.com/#organization" },
+      provider: { "@id": "https://myrivet.io/#organization" },
       areaServed: [
         "Gainesville, GA",
         "Buford, GA",
@@ -54,7 +54,7 @@ const JSON_LD = {
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://gosquatterz.com/" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://myrivet.io/" },
         {
           "@type": "ListItem",
           position: 2,
@@ -136,13 +136,13 @@ export default function IllegalDumpingRemoval() {
   return (
     <div className="min-h-screen bg-[#0a0f0d] text-white">
       <Helmet>
-        <title>{PAGE_TITLE} | Squatterz</title>
+        <title>{PAGE_TITLE} </title>
         <meta
           name="description"
           content="Fast removal of illegally dumped furniture, mattresses, appliances, and debris from apartment communities and commercial properties across Northeast Georgia. Photo documentation included."
         />
         <link rel="canonical" href={makeCanonical("/commercial/illegal-dumping-removal")} />
-        <meta property="og:title" content={`${PAGE_TITLE} | Squatterz`} />
+        <meta property="og:title" content={`${PAGE_TITLE} `} />
         <meta
           property="og:description"
           content="Fast removal of illegally dumped furniture, mattresses, appliances, and debris from apartment communities and commercial properties across Northeast Georgia. Photo documentation included."

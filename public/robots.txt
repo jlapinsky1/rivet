@@ -10,4 +10,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://gosquatterz.com/sitemap.xml
+Sitemap: https://myrivet.io/sitemap.xml

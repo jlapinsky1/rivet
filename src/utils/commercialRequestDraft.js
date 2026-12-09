@@ -1,4 +1,4 @@
-export const DRAFT_STORAGE_KEY = 'squatterz_commercial_request_draft';
+export const DRAFT_STORAGE_KEY = 'commercial_request_draft';
 
 function newIdempotencyKey() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

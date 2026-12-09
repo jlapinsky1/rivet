@@ -31,10 +31,13 @@ const TOOL_THINKING: Record<string, string> = {
   'Saving settings': 'Saving settings...',
   'Reading service area': 'Checking your service area...',
   'Saving service area': 'Updating service area...',
+  'Opening an issue': 'Opening an issue...',
+  'Checking your issues': 'Checking your issues...',
+  'Checking that issue': 'Checking that issue...',
 };
 
 export function useAskRivet() {
-  const { business } = useAuth();
+  const { business, user } = useAuth();
   const businessId = business?.businessId ?? 'default';
 
   const [isOpen, setIsOpen] = useState(false);
@@ -103,6 +106,8 @@ export function useAskRivet() {
           body: JSON.stringify({
             messages: outgoing,
             businessId,
+            userId: user?.id,
+            email: user?.email,
             ...(conversationId ? { conversationId } : {}),
           }),
           signal: controller.signal,
@@ -222,7 +227,7 @@ export function useAskRivet() {
         setThinkingLabel(null);
       }
     },
-    [messages, businessId, conversationId, isStreaming],
+    [messages, businessId, conversationId, isStreaming, user],
   );
 
   return {

@@ -3,6 +3,7 @@ import {
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
 import { getStripeClient, getPaymentSummaryDTO, calculateDepositCents } from './_shared/stripe.js';
+import { businessBrandForId, contractorFrom, escapeHtml } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -147,8 +148,9 @@ async function handleResendFinalLink(supabase, bookingId, admin) {
   }
 
   // Send email
+  const brand = await businessBrandForId(supabase, booking.business_id);
   const emailSent = await sendFinalPaymentEmail(
-    booking, rawToken, amountRemainingCents
+    booking, rawToken, amountRemainingCents, brand.name
   );
 
   await supabase.from('audit_log').insert({
@@ -316,19 +318,20 @@ async function handleGenerateCustomerLink(supabase, bookingId, admin) {
     metadata: { action: 'generate_customer_link' },
   });
 
-  const baseUrl = process.env.URL || 'https://squatterz.com';
+  const baseUrl = process.env.URL || 'https://myrivet.io';
   return jsonResponse({ customerUrl: `${baseUrl}/invoice/${rawToken}/final` });
 }
 
 // ── Email helper ───────────────────────────────────────────────────────────
 
-async function sendFinalPaymentEmail(booking, rawToken, amountRemainingCents) {
+async function sendFinalPaymentEmail(booking, rawToken, amountRemainingCents, businessName) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey || !booking.customer_email) return false;
 
-  const baseUrl = process.env.URL || 'https://squatterz.com';
+  const baseUrl = process.env.URL || 'https://myrivet.io';
   const finalPageUrl = `${baseUrl}/invoice/${rawToken}/final`;
   const firstName = booking.customer_name?.split(' ')[0] || 'there';
+  const safeName = escapeHtml(businessName || 'Your contractor');
   const amountStr = amountRemainingCents != null
     ? ` of <strong>$${(amountRemainingCents / 100).toFixed(2)}</strong>`
     : '';
@@ -341,14 +344,14 @@ async function sendFinalPaymentEmail(booking, rawToken, amountRemainingCents) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com',
+        from: contractorFrom(businessName),
         to: booking.customer_email,
         subject: 'Your final payment link: view job report and pay balance',
         html: `<p>Hi ${firstName},</p>
 <p>Here is your updated link to view your job completion report and pay the remaining balance${amountStr}.</p>
 <p><a href="${finalPageUrl}" style="background:#22c55e;color:#000;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;">View Job Report &amp; Pay Balance</a></p>
 <p>This link is secure and expires in 7 days.</p>
-<p>Thank you for choosing Squatterz!</p>`,
+<p>Thank you for choosing ${safeName}!</p>`,
       }),
     });
     return res.ok;

@@ -12,15 +12,15 @@ const EVICTION_JSON_LD = {
   "@graph": [
     {
       "@type": ["LocalBusiness", "Organization"],
-      "@id": "https://gosquatterz.com/#organization",
-      "name": "Squatterz LLC",
-      "url": "https://gosquatterz.com",
+      "@id": "https://myrivet.io/#organization",
+      "name": "Commercial cleanup",
+      "url": "https://myrivet.io",
       "telephone": "+17706282877",
     },
     {
       "@type": "Service",
       "serviceType": "Eviction Cleanup",
-      "provider": { "@id": "https://gosquatterz.com/#organization" },
+      "provider": { "@id": "https://myrivet.io/#organization" },
       "areaServed": "Northeast Georgia",
       "name": "Eviction Cleanup and Abandoned-Property Removal",
       "url": makeCanonical("/commercial/eviction-cleanup"),
@@ -28,7 +28,7 @@ const EVICTION_JSON_LD = {
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://gosquatterz.com/" },
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myrivet.io/" },
         { "@type": "ListItem", "position": 2, "name": "Eviction Cleanup", "item": makeCanonical("/commercial/eviction-cleanup") },
       ],
     },
@@ -79,7 +79,7 @@ export default function EvictionCleanup() {
           content="Fast, documented eviction cleanup and abandoned-property removal for property managers in Northeast Georgia. No on-site presence required."
         />
         <link rel="canonical" href={makeCanonical("/commercial/eviction-cleanup")} />
-        <meta property="og:title" content="Eviction Cleanup for Property Managers | Squatterz" />
+        <meta property="og:title" content="Eviction Cleanup for Property Managers " />
         <meta
           property="og:description"
           content="Eviction debris removed fast. Before-and-after photos, itemized removal list, and invoice included on every job. Northeast Georgia property managers."

@@ -606,7 +606,7 @@ function QuoteFormSettings({ settings, onSave }: { settings: any; onSave: (updat
       <h4 style={{ marginTop: 28 }}>Branding</h4>
       <div className="settings-field">
         <label>Tagline</label>
-        <input type="text" value={qfc.branding.tagline} onChange={e => updateConfig('branding.tagline', e.target.value)} placeholder="e.g. We Haul It All" />
+        <input type="text" value={qfc.branding.tagline} onChange={e => updateConfig('branding.tagline', e.target.value)} placeholder="e.g. Licensed and insured" />
       </div>
       <div className="settings-field">
         <label>Accent color</label>

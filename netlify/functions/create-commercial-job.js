@@ -3,6 +3,7 @@ import {
   jsonResponse, errorResponse,
 } from './_shared/supabase.js';
 import { linkUploadSessionPhotos } from './_shared/commercialRequest.js';
+import { businessNameForUser, contractorFrom, escapeHtml, mailDisplayName } from './_shared/contractorMail.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -108,8 +109,10 @@ export default async function handler(req) {
 
     // --- Emails (both awaited so they complete before function exits) ---
     const resendKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
-    const siteUrl = process.env.URL || '';
+    const siteUrl = process.env.URL || 'https://myrivet.io';
+    const businessName = mailDisplayName(await businessNameForUser(supabase, user.id)) || 'Your contractor';
+    const safeName = escapeHtml(businessName);
+    const from = contractorFrom(businessName);
 
     // Get client email from auth
     const { data: { user: authUser } } = await supabase.auth.admin.getUserById(user.id);
@@ -128,7 +131,7 @@ export default async function handler(req) {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              from: `Squatterz <${fromEmail}>`,
+              from,
               to: [adminEmail],
               subject: `New commercial job request ${shortId} - ${property.name}`,
               html: `
@@ -156,13 +159,13 @@ export default async function handler(req) {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              from: `Squatterz <${fromEmail}>`,
+              from,
               to: [clientEmail],
               subject: `Request received - ${shortId}`,
               html: `
                 <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
                   <div style="text-align:center;margin-bottom:24px;">
-                    <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
+                    <span style="font-size:20px;font-weight:900;">${safeName}</span>
                     <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">Commercial Services</div>
                   </div>
                   <h1 style="font-size:20px;font-weight:900;margin:0 0 12px;text-align:center;">Request received!</h1>

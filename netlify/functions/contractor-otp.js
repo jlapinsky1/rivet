@@ -29,6 +29,7 @@ export default async function handler(req) {
       supabase,
       intent: validated.intent,
       email: validated.email,
+      businessName: validated.businessName,
       sendEmail: sendContractorCodeEmail,
     });
 

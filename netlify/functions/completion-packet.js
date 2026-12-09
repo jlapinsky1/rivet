@@ -1,4 +1,5 @@
 import { getServiceClient, errorResponse } from './_shared/supabase.js';
+import { businessNameForId } from './_shared/contractorMail.js';
 import PDFDocument from 'pdfkit';
 
 export default async function handler(req) {
@@ -30,7 +31,7 @@ export default async function handler(req) {
   // Verify user owns this job via commercial_clients -> properties chain
   const { data: client } = await supabase
     .from('commercial_clients')
-    .select('id')
+    .select('id, business_id')
     .eq('user_id', user.id)
     .maybeSingle();
 
@@ -231,9 +232,10 @@ export default async function handler(req) {
   }
 
   // Footer branding
+  const businessName = (await businessNameForId(supabase, client.business_id)) || 'Your contractor';
   const footerY = doc.page.height - 60;
   doc.fontSize(8).fillColor(mutedText).font('Helvetica')
-    .text('Squatterz LLC · Gainesville, GA', 50, footerY, { width: pw, align: 'center' });
+    .text(businessName, 50, footerY, { width: pw, align: 'center' });
   doc.fontSize(7).fillColor('#4a5a4e').font('Helvetica')
     .text(`Generated ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`, 50, footerY + 14, { width: pw, align: 'center' });
 
@@ -243,7 +245,7 @@ export default async function handler(req) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
   });
 
-  const filename = `Squatterz-Completion-${workOrderNum}.pdf`;
+  const filename = `Completion-${workOrderNum}.pdf`;
 
   return new Response(pdfBuffer, {
     status: 200,

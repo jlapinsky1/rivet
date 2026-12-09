@@ -41,7 +41,7 @@ The platform uses a **shared-database, shared-schema** multi-tenancy model:
 │                                                             │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
 │  │  Business A   │  │  Business B   │  │  Business C   │     │
-│  │  (Squatterz)  │  │  (Handyman)   │  │  (Future)     │     │
+│  │ (Junk removal)│  │  (Handyman)   │  │  (Future)     │     │
 │  │              │  │              │  │              │     │
 │  │  bookings    │  │  bookings    │  │  bookings    │     │
 │  │  goals       │  │  goals       │  │  goals       │     │
@@ -66,7 +66,7 @@ CREATE TABLE businesses (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_user_id uuid NOT NULL REFERENCES auth.users(id),
   name          text NOT NULL,
-  slug          text UNIQUE NOT NULL,          -- URL-safe identifier (e.g. 'squatterz')
+  slug          text UNIQUE NOT NULL,          -- URL-safe identifier (e.g. 'northside')
   vertical      text NOT NULL,                 -- 'junk_removal' | 'handyman'
   timezone      text NOT NULL DEFAULT 'America/New_York',
   settings      jsonb NOT NULL DEFAULT '{}',   -- business-specific configuration
@@ -75,7 +75,7 @@ CREATE TABLE businesses (
 ```
 
 **Key fields:**
-- `slug`: Used in public-facing URLs (e.g. `/b/squatterz`). Unique across all businesses.
+- `slug`: Used in public-facing URLs (e.g. `/request/northside`). Unique across all businesses.
 - `vertical`: Determines which estimator, form, and display logic to use.
 - `settings`: Business-specific configuration (pricing tables, add-ons, thresholds). Schema varies by vertical. This replaces the per-machine localStorage settings.
 
@@ -379,7 +379,7 @@ export async function loadSettingsFromDB(repo) {
 }
 ```
 
-**Important:** The localStorage fallback exists ONLY to bridge the transition for Tenant #1 (Squatterz). Once migration is confirmed, remove the localStorage fallback. Settings should come exclusively from the database.
+**Important:** The localStorage fallback exists ONLY to bridge the transition for the first tenant. Once migration is confirmed, remove the localStorage fallback. Settings should come exclusively from the database.
 
 ---
 
@@ -400,7 +400,7 @@ This is enforced in `get-upload-url.js` when generating signed upload URLs. The 
 
 Migration `020_multi_tenant.sql` handles the transition from single-tenant to multi-tenant:
 
-1. **Create Squatterz business** using the first `admin_users` entry as owner
+1. **Create the first business** using the first `admin_users` entry as owner
 2. **Create memberships** for ALL existing admin users (role: `owner`)
 3. **Backfill `business_id`** on all existing records across 17 tables
 4. **Set NOT NULL** constraints after backfill completes

@@ -102,7 +102,7 @@ describe('issueContractorOtp', () => {
     expect(supabase.calls.map(call => call.args.type)).toEqual(['magiclink', 'invite', 'magiclink']);
     expect(supabase.calls.some(call => call.method === 'createUser')).toBe(false);
     expect(JSON.stringify(supabase.calls)).not.toContain('password');
-    expect(sent).toEqual([{ to: 'new@shop.test', code: OTP }]);
+    expect(sent).toEqual([{ to: 'new@shop.test', code: OTP, businessName: '' }]);
     expect(result).toEqual({
       status: 200,
       body: { sent: true, existingAccount: false, verificationType: 'magiclink' },
@@ -196,6 +196,8 @@ describe('sign-in email', () => {
     expect(message.html).toContain(OTP);
     expect(message.html).not.toContain('password');
     expect(message.html).not.toContain('verify?token');
+    expect(message.html).not.toMatch(/\bRivet\b/);
+    expect(message.subject).not.toMatch(/\bRivet\b/);
   });
 });
 
@@ -307,7 +309,7 @@ describe('contractor OTP endpoint', () => {
       error: null,
     });
     process.env.RESEND_API_KEY = 'test-key';
-    process.env.RESEND_FROM_EMAIL = 'noreply@myrivet.io';
+    process.env.RESEND_FROM_EMAIL = 'noreply@example.com';
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
   });
 
@@ -358,6 +360,9 @@ describe('contractor OTP endpoint', () => {
 
     const fetchBody = JSON.parse(vi.mocked(fetch).mock.calls[0][1].body);
     expect(fetchBody.html).toContain(OTP);
+    expect(fetchBody.from).toBe('Northside Handyman <noreply@myrivet.io>');
+    expect(fetchBody.html).not.toMatch(/\bRivet\b/);
+    expect(fetchBody.subject).not.toMatch(/\bRivet\b/);
     expect(fetchBody.to).toEqual(['new@shop.test']);
     expect(state.createUser).not.toHaveBeenCalled();
     expect(state.generateLink).toHaveBeenCalled();

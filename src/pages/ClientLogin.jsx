@@ -148,8 +148,7 @@ export default function ClientLogin() {
               <Trash2 className="w-5 h-5 text-[#0a0f0d]" />
             </div>
             <div className="leading-none text-left">
-              <span className="text-white font-black tracking-widest text-sm uppercase">Squatterz</span>
-              <div className="text-[#22c55e] text-[9px] tracking-[0.2em] font-semibold uppercase mt-0.5">Client Portal</div>
+              <span className="text-white font-black tracking-widest text-sm uppercase">Client Portal</span>
             </div>
           </a>
           <h1 className="text-3xl font-black text-white">

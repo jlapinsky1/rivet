@@ -73,8 +73,7 @@ export default function ClientPortal() {
               <Trash2 className="w-5 h-5 text-[#0a0f0d]" />
             </div>
             <div className="leading-none text-left">
-              <span className="text-white font-black tracking-widest text-sm uppercase">Squatterz</span>
-              <div className="text-[#22c55e] text-[9px] tracking-[0.2em] font-semibold uppercase mt-0.5">Client Portal</div>
+              <span className="text-white font-black tracking-widest text-sm uppercase">Client Portal</span>
             </div>
           </button>
 
@@ -161,7 +160,7 @@ export default function ClientPortal() {
             <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center">
               <Trash2 className="w-3 h-3 text-[#0a0f0d]" />
             </div>
-            <span className="font-bold tracking-widest uppercase">Squatterz</span>
+            <span className="font-bold tracking-widest uppercase">Client Portal</span>
           </a>
           <p className="text-xs text-white/25">Client Portal &middot; Gainesville, GA</p>
           <a href="/" className="text-xs text-white/30 hover:text-white/60 transition-colors">Back to Commercial</a>
@@ -1253,7 +1252,7 @@ function DownloadPacketButton({ jobId }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Squatterz-Completion-${jobId.slice(0, 8).toUpperCase()}.pdf`;
+      a.download = `Completion-${jobId.slice(0, 8).toUpperCase()}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

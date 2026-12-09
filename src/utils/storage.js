@@ -58,7 +58,7 @@ let _dbSettingsFetched = false;
 /**
  * Load settings with DB-first, localStorage fallback.
  * The localStorage fallback exists ONLY to bridge the migration for Tenant #1.
- * Remove this fallback once Squatterz is confirmed migrated to DB settings.
+ * Remove this fallback once settings are confirmed migrated to the database.
  */
 export function getSettings() {
   // If DB settings were loaded (async), prefer them

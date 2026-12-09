@@ -14,7 +14,7 @@ pytestmark = pytest.mark.integration
 
 @pytest.mark.smoke
 def test_valid_lead_returns_200(api, test_run_id):
-    email = f"test-exp-{test_run_id[:6]}@squatterz-test.com"
+    email = f"test-exp-{test_run_id[:6]}@example.com"
     r = api.post("/api/notify-expansion", json={
         "email": email,
         "name": "TEST Fixture",
@@ -27,7 +27,7 @@ def test_valid_lead_returns_200(api, test_run_id):
 
 @pytest.mark.smoke
 def test_valid_lead_persisted(api, test_run_id, base_url, lookup_headers):
-    email = f"test-persist-{test_run_id[:6]}-{uuid.uuid4().hex[:4]}@squatterz-test.com"
+    email = f"test-persist-{test_run_id[:6]}-{uuid.uuid4().hex[:4]}@example.com"
     api.post("/api/notify-expansion", json={
         "email": email,
         "name": "TEST Persist",
@@ -86,7 +86,7 @@ def test_null_email_returns_400(api):
 
 def test_optional_name_and_zip_accepted(api, test_run_id):
     """Name and zip are optional - should not cause rejection."""
-    email = f"test-optional-{test_run_id[:6]}@squatterz-test.com"
+    email = f"test-optional-{test_run_id[:6]}@example.com"
     r = api.post("/api/notify-expansion", json={"email": email, "testRunId": test_run_id})
     assert r.status_code == 200
 

@@ -637,7 +637,7 @@ export default function VerticalQuoteForm({ config, businessName, businessSlug }
               ] : [
                 { num: '1', icon: CameraIcon, title: 'Snap a Few Photos', desc: 'Show us what needs to go.' },
                 { num: '2', icon: ClipboardIcon, title: 'Get a Firm Price', desc: 'No surprises, no upsells.' },
-                { num: '3', icon: TruckIcon, title: 'We Haul It All', desc: 'Pick a time. We handle everything.' },
+                { num: '3', icon: TruckIcon, title: 'Pick a Haul Time', desc: 'Pick a time. We handle everything.' },
               ]).map(s => (
                 <div key={s.num} className="bg-gray-900/50 border border-gray-800/60 rounded-2xl p-8">
                   <div className="flex items-center gap-3 mb-6">

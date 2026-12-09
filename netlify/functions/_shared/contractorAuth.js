@@ -1,3 +1,5 @@
+import { businessNameForUser, contractorFrom } from './contractorMail.js';
+
 /**
  * Contractor sign-up and sign-in via Supabase email one-time passwords.
  *
@@ -118,7 +120,7 @@ function oneTimeCode(data) {
  * The code is passed only to sendEmail and is not returned to the browser.
  * A new code replaces the previous one inside Supabase Auth.
  */
-export async function issueContractorOtp({ supabase, intent, email, sendEmail }) {
+export async function issueContractorOtp({ supabase, intent, email, businessName, sendEmail }) {
   const magic = await supabase.auth.admin.generateLink({ type: 'magiclink', email });
   let link = magic;
   let existingAccount = false;
@@ -150,7 +152,9 @@ export async function issueContractorOtp({ supabase, intent, email, sendEmail })
     throw link.error || magic.error || new Error('Could not create a sign-in code');
   }
 
-  await sendEmail({ to: email, code });
+  const named = String(businessName || '').trim()
+    || await businessNameForUser(supabase, link.data?.user?.id);
+  await sendEmail({ to: email, code, businessName: named });
 
   return {
     status: 200,
@@ -170,13 +174,17 @@ export function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
-export function buildContractorCodeEmail({ code }) {
+export function buildContractorCodeEmail({ code, businessName }) {
   const safeCode = escapeHtml(code);
+  const brand = escapeHtml(businessName || '');
+  const brandHtml = brand
+    ? `<div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">${brand}</div>`
+    : '';
   return {
-    subject: 'Your Rivet sign-in code',
+    subject: 'Your sign-in code',
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#f6f5f1;color:#1a2b23;">
-        <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;">Rivet</div>
+        ${brandHtml}
         <h1 style="font-size:22px;font-weight:800;margin:24px 0 8px;">Your sign-in code</h1>
         <p style="color:#5c6b62;font-size:14px;line-height:1.6;margin:0 0 24px;">
           Enter this code to continue. It works once, then it expires.
@@ -193,13 +201,12 @@ export function buildContractorCodeEmail({ code }) {
   };
 }
 
-export async function sendContractorCodeEmail({ to, code }) {
+export async function sendContractorCodeEmail({ to, code, businessName }) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) throw new Error('Email service not configured');
 
-  const fromEmail = (process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com').trim();
-  const from = fromEmail.includes('<') ? fromEmail : `Rivet <${fromEmail}>`;
-  const message = buildContractorCodeEmail({ code });
+  const from = contractorFrom(businessName);
+  const message = buildContractorCodeEmail({ code, businessName });
 
   const resendRes = await fetch('https://api.resend.com/emails', {
     method: 'POST',
