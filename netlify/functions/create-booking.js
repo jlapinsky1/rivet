@@ -4,6 +4,7 @@ import {
 } from './_shared/supabase.js';
 import { workflowLog } from './_shared/workflowLog.js';
 import { evaluateZip, loadServiceAreaConfig } from './_shared/serviceArea.js';
+import { NEW_QUOTE_REQUEST_EVENT, trackContractorEvent } from './_shared/pushEngage.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -331,6 +332,34 @@ export default async function handler(req) {
             workflow: 'request', step: 'contractor_alerted', outcome: 'failed',
             businessId, error: 'No contractor email is configured.',
           });
+        }
+        if (businessId) {
+          try {
+            const push = await trackContractorEvent({
+              profileId: businessId,
+              eventName: NEW_QUOTE_REQUEST_EVENT,
+              data: {
+                customer_name: customerName,
+                city,
+                booking_id: booking.id,
+              },
+            });
+            workflowLog({
+              workflow: 'request',
+              step: 'contractor_push',
+              outcome: push.ok ? 'ok' : 'failed',
+              businessId,
+              error: push.ok ? null : (push.error || (push.skipped === 'missing_api_key'
+                ? 'PUSHENGAGE_API_KEY is not set.'
+                : 'The new-request event was not accepted.')),
+            });
+          } catch (err) {
+            console.error('New-request event failed (non-fatal):', err.message);
+            workflowLog({
+              workflow: 'request', step: 'contractor_push', outcome: 'failed',
+              businessId, error: err,
+            });
+          }
         }
       }
     } catch (err) {

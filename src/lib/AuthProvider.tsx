@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useRef } f
 import type { ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { identifyContractor } from './pushEngage';
 
 export type BusinessContext = {
   businessId: string;
@@ -131,6 +132,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => subscription.unsubscribe();
   }, [applyBusiness]);
+
+  useEffect(() => {
+    identifyContractor(business?.businessId || '');
+  }, [business?.businessId]);
 
   const refreshBusiness = useCallback(async () => {
     const { data: { user: current } } = await supabase.auth.getUser();
