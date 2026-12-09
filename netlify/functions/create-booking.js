@@ -223,12 +223,31 @@ export default async function handler(req) {
       },
     });
 
+    // Contractor identity for both request emails. The sending domain stays
+    // on MyRivet.io; RESEND_FROM_EMAIL is still the Squatterz address.
+    let businessName = 'Your contractor';
+    let bizRow = null;
+    if (businessId) {
+      const { data } = await supabase
+        .from('businesses')
+        .select('name, settings, owner_user_id')
+        .eq('id', businessId)
+        .single();
+      bizRow = data;
+      if (data?.name) businessName = data.name;
+    }
+    const branding = bizRow?.settings?.quoteFormConfig?.branding || {};
+    const accent = /^#[0-9a-fA-F]{6}$/.test(branding.accentColor || '') ? branding.accentColor : '#2e7d5a';
+    const tagline = String(branding.tagline || '').trim();
+    const phone = String(branding.phone || '').trim();
+    const fromAddress = `${mailDisplayName(businessName)} <noreply@myrivet.io>`;
+
     // Send confirmation email if customer provided an email address
     const customerEmail = body.customerEmail;
     if (customerEmail) {
       const resendKey = process.env.RESEND_API_KEY;
-      const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@squatterz.com';
       const confirmationCode = `#${booking.id.slice(0, 8).toUpperCase()}`;
+      const firstName = body.customerName ? body.customerName.split(' ')[0] : '';
 
       if (resendKey) {
         const confirmResp = await fetch('https://api.resend.com/emails', {
@@ -238,39 +257,12 @@ export default async function handler(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: `Squatterz <${fromEmail}>`,
+            from: fromAddress,
             to: [customerEmail],
             subject: `Request received – ${confirmationCode}`,
-            html: `
-              <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#0a0f0d;color:#fff;border-radius:12px;">
-                <div style="text-align:center;margin-bottom:32px;">
-                  <span style="font-size:20px;font-weight:900;letter-spacing:0.15em;text-transform:uppercase;">SQUATTERZ</span>
-                  <div style="color:#22c55e;font-size:10px;letter-spacing:0.2em;font-weight:600;text-transform:uppercase;margin-top:4px;">We Haul It All</div>
-                </div>
-                <div style="background:#22c55e;border-radius:50%;width:56px;height:56px;margin:0 auto 24px;display:flex;align-items:center;justify-content:center;text-align:center;">
-                  <span style="font-size:28px;line-height:56px;">✓</span>
-                </div>
-                <h1 style="font-size:22px;font-weight:900;margin:0 0 12px;text-align:center;">Request received!</h1>
-                <p style="color:rgba(255,255,255,0.55);font-size:14px;line-height:1.6;margin:0 0 24px;text-align:center;">
-                  Hi${body.customerName ? ` ${body.customerName.split(' ')[0]}` : ''},<br><br>
-                  We've got your request and a real person is reviewing it now. Most customers hear back within a few hours.
-                </p>
-                <div style="background:#111;border:1px solid #222;border-radius:10px;padding:16px 20px;margin-bottom:28px;">
-                  <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-                    <span style="color:rgba(255,255,255,0.4);font-size:13px;">Confirmation</span>
-                    <span style="color:#22c55e;font-family:monospace;font-weight:700;font-size:13px;">${confirmationCode}</span>
-                  </div>
-                  <div style="display:flex;justify-content:space-between;">
-                    <span style="color:rgba(255,255,255,0.4);font-size:13px;">Status</span>
-                    <span style="color:#fff;font-size:13px;font-weight:600;">Under review</span>
-                  </div>
-                </div>
-                <p style="color:rgba(255,255,255,0.3);font-size:12px;line-height:1.5;text-align:center;">
-                  Keep this confirmation number handy - we may reference it when we reach out.<br>
-                  Questions? Call us at (813) 555-0123.
-                </p>
-              </div>
-            `,
+            html: requestReceivedEmail({
+              businessName, tagline, phone, accent, firstName, confirmationCode,
+            }),
           }),
         }).catch(err => {
           console.error('Confirmation email failed (non-fatal):', err.message);
@@ -292,24 +284,17 @@ export default async function handler(req) {
 
     // Fire-and-forget lead notification email to the business operator
     try {
-      const { data: bizSettings } = await supabase
-        .from('businesses')
-        .select('name, settings, owner_user_id')
-        .eq('id', businessId)
-        .single();
-
-      const qfc = bizSettings?.settings?.quoteFormConfig;
+      const qfc = bizRow?.settings?.quoteFormConfig;
       // Default is to notify — only skip if explicitly set to false
       const shouldNotify = qfc == null ? true : (qfc?.notifications?.emailOnRequest ?? true);
       if (shouldNotify) {
         let notifyEmail = qfc?.notifications?.notifyEmail;
-        if (!notifyEmail && bizSettings?.owner_user_id) {
-          const { data: ownerData } = await supabase.auth.admin.getUserById(bizSettings.owner_user_id);
+        if (!notifyEmail && bizRow?.owner_user_id) {
+          const { data: ownerData } = await supabase.auth.admin.getUserById(bizRow.owner_user_id);
           notifyEmail = ownerData?.user?.email;
         }
         if (notifyEmail) {
           const resendKey = process.env.RESEND_API_KEY;
-          const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@myrivet.io';
           if (resendKey) {
             const alertResp = await fetch('https://api.resend.com/emails', {
               method: 'POST',
@@ -318,16 +303,13 @@ export default async function handler(req) {
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                from: `Rivet <${fromEmail}>`,
+                from: fromAddress,
                 to: [notifyEmail],
                 subject: `New quote request from ${customerName} in ${city}`,
-                html: `
-                  <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;">
-                    <h2 style="margin:0 0 16px;">New Quote Request</h2>
-                    <p><strong>${customerName}</strong> submitted a quote request${city ? ` in ${city}` : ''}.</p>
-                    <p style="margin-top:16px;"><a href="${process.env.URL || 'https://myrivet.io'}/admin" style="background:#22c55e;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Review in Rivet</a></p>
-                  </div>
-                `,
+                html: newQuoteRequestEmail({
+                  businessName, accent, customerName, city,
+                  reviewUrl: `${process.env.URL || 'https://myrivet.io'}/admin`,
+                }),
               }),
             }).catch(err => {
               console.error('Lead notification email failed (non-fatal):', err.message);
@@ -373,6 +355,70 @@ export default async function handler(req) {
     workflowLog({ workflow: 'request', step: 'booking_stored', outcome: 'failed', error: e });
     return errorResponse('Server error', 500);
   }
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function mailDisplayName(name) {
+  const safe = String(name || 'Your contractor').replace(/[<>"\r\n]/g, '').trim().slice(0, 80);
+  return safe || 'Your contractor';
+}
+
+function requestReceivedEmail({ businessName, tagline, phone, accent, firstName, confirmationCode }) {
+  const name = escapeHtml(businessName);
+  const greeting = firstName ? ` ${escapeHtml(firstName)}` : '';
+  const taglineHtml = tagline
+    ? `<div style="color:${accent};font-size:12px;font-weight:600;margin-top:4px;">${escapeHtml(tagline)}</div>`
+    : '';
+  const phoneHtml = phone
+    ? `<br>Questions? Call ${escapeHtml(phone)}.`
+    : '';
+  return `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#ffffff;color:#1a2b23;">
+      <div style="margin-bottom:28px;">
+        <div style="font-size:20px;font-weight:800;color:${accent};">${name}</div>
+        ${taglineHtml}
+      </div>
+      <h1 style="font-size:22px;font-weight:800;margin:0 0 12px;">Request received</h1>
+      <p style="color:#5c6b62;font-size:14px;line-height:1.6;margin:0 0 24px;">
+        Hi${greeting},<br><br>
+        ${name} has your request and is reviewing it now. Most customers hear back within a few hours.
+      </p>
+      <div style="background:#f6f5f1;border-radius:10px;padding:16px 20px;margin-bottom:24px;">
+        <div style="margin-bottom:8px;">
+          <span style="color:#8b968e;font-size:13px;">Confirmation</span>
+          <span style="float:right;color:${accent};font-family:monospace;font-weight:700;font-size:13px;">${escapeHtml(confirmationCode)}</span>
+        </div>
+        <div>
+          <span style="color:#8b968e;font-size:13px;">Status</span>
+          <span style="float:right;font-size:13px;font-weight:600;">Under review</span>
+        </div>
+      </div>
+      <p style="color:#8b968e;font-size:12px;line-height:1.5;">
+        Keep this confirmation number handy. ${name} may reference it when they reach out.${phoneHtml}
+      </p>
+    </div>
+  `;
+}
+
+function newQuoteRequestEmail({ businessName, accent, customerName, city, reviewUrl }) {
+  const where = city ? ` in ${escapeHtml(city)}` : '';
+  return `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#ffffff;color:#1a2b23;">
+      <div style="font-size:18px;font-weight:800;color:${accent};margin-bottom:20px;">${escapeHtml(businessName)}</div>
+      <h1 style="font-size:22px;font-weight:800;margin:0 0 12px;">New quote request</h1>
+      <p style="color:#5c6b62;font-size:14px;line-height:1.6;margin:0 0 24px;">
+        <strong style="color:#1a2b23;">${escapeHtml(customerName)}</strong> submitted a quote request${where}.
+      </p>
+      <a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:${accent};color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700;">Review in Rivet</a>
+    </div>
+  `;
 }
 
 export const config = { path: '/api/create-booking' };
