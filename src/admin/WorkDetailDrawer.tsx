@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, type TouchEvent } from 'react';
 import type { WorkItem, MaterialsBom, ResearchBrief, EnrichmentStatus, EstimateDelta } from './types';
 import type { ReasonCode } from '../estimator/types';
 import type { OwnerAction, DecisionSnapshot } from '../estimator/types';
@@ -51,6 +51,90 @@ function formatClock(hhmm: string) {
 
 function money(amount: number) {
   return `$${amount.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+}
+
+function PhotoViewer({
+  photos,
+  index,
+  title,
+  onIndex,
+  onClose,
+}: {
+  photos: string[];
+  index: number;
+  title: string;
+  onIndex: (next: number) => void;
+  onClose: () => void;
+}) {
+  const [fitted, setFitted] = useState(true);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const count = photos.length;
+  const step = useCallback((delta: number) => {
+    onIndex((index + delta + count) % count);
+  }, [count, index, onIndex]);
+
+  useEffect(() => { setFitted(true); }, [index]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowRight' && count > 1) step(1);
+      if (event.key === 'ArrowLeft' && count > 1) step(-1);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [count, onClose, step]);
+
+  function onTouchStart(event: TouchEvent) {
+    const point = event.changedTouches[0];
+    touch.current = { x: point.clientX, y: point.clientY };
+  }
+
+  function onTouchEnd(event: TouchEvent) {
+    if (!touch.current || count < 2) return;
+    const point = event.changedTouches[0];
+    const dx = point.clientX - touch.current.x;
+    const dy = point.clientY - touch.current.y;
+    touch.current = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    step(dx < 0 ? 1 : -1);
+  }
+
+  return (
+    <div
+      className="photo-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${title} photos`}
+      onMouseDown={(event) => event.stopPropagation()}
+    >
+      <div className="photo-viewer-bar">
+        <span>{index + 1} of {count}</span>
+        <button type="button" onClick={onClose}>Close</button>
+      </div>
+      <div
+        className={`photo-viewer-stage${fitted ? '' : ' is-actual'}`}
+        onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
+        <img
+          src={photos[index]}
+          alt={`${title} photo ${index + 1}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            setFitted((value) => !value);
+          }}
+        />
+      </div>
+      {count > 1 && (
+        <>
+          <button type="button" className="photo-viewer-nav prev" onClick={() => step(-1)} aria-label="Previous photo"><ChevronLeft size={22} /></button>
+          <button type="button" className="photo-viewer-nav next" onClick={() => step(1)} aria-label="Next photo"><ChevronRight size={22} /></button>
+        </>
+      )}
+    </div>
+  );
 }
 
 function stageCallout(item: WorkItem, balanceDue: number | null, canInvoice: boolean): { tone: 'take' | 'take_at_price' | 'review' | 'pass'; label: string; sentence: string } | null {
@@ -182,6 +266,7 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
   const [scopeAnalysis, setScopeAnalysis] = useState(item.scopeAnalysis ?? null);
   const [scopeLoading, setScopeLoading] = useState(false);
   const [reviewOverride, setReviewOverride] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
 
   // Materials BOM
   const [bom, setBom] = useState<MaterialsBom | null>(item.materialsBom ?? null);
@@ -597,9 +682,21 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
     <div className="drawer-backdrop" onMouseDown={() => { if (!quoteResult && !paymentResult) onClose(); }}>
       <aside className="job-drawer" onMouseDown={(e) => e.stopPropagation()}>
         <button className="drawer-close" onClick={() => { if (!quoteResult && !paymentResult) onClose(); }} aria-label="Close details"><X size={20} /></button>
-        <div className="drawer-photo">
-          {item.photos[0] ? (
-            <img src={item.photos[0]} alt={item.title} />
+        <div className={`drawer-photo${item.photos.length > 1 ? ' has-many' : ''}`}>
+          {item.photos.length > 0 ? (
+            <div className="drawer-photo-strip">
+              {item.photos.map((src, i) => (
+                <button
+                  type="button"
+                  key={`${src}-${i}`}
+                  className="drawer-photo-open"
+                  onClick={() => setPhotoIndex(i)}
+                  aria-label={`Open photo ${i + 1} of ${item.photos.length}`}
+                >
+                  <img src={src} alt="" />
+                </button>
+              ))}
+            </div>
           ) : (
             <div className="drawer-photo-placeholder" />
           )}
@@ -843,7 +940,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
                   <div className="section-heading"><h3>Photos</h3><span>{item.photos.length} submitted</span></div>
                   <div className="photo-gallery">
                     {item.photos.map((src, i) => (
-                      <img key={i} src={src} alt={`${item.title} photo ${i + 1}`} loading="lazy" />
+                      <button type="button" key={`${src}-${i}`} onClick={() => setPhotoIndex(i)} aria-label={`Open photo ${i + 1}`}>
+                        <img src={src} alt="" loading="lazy" />
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -1005,7 +1104,9 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
               <div className="section-heading"><h3>Photos</h3><span>{item.photos.length} photos</span></div>
               <div className="photo-gallery">
                 {item.photos.map((src, i) => (
-                  <img key={i} src={src} alt={`${item.title} photo ${i + 1}`} loading="lazy" />
+                  <button type="button" key={`${src}-${i}`} onClick={() => setPhotoIndex(i)} aria-label={`Open photo ${i + 1}`}>
+                    <img src={src} alt="" loading="lazy" />
+                  </button>
                 ))}
               </div>
             </div>
@@ -1144,6 +1245,15 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
           </div>
         )}
       </aside>
+      {photoIndex != null && item.photos[photoIndex] && (
+        <PhotoViewer
+          photos={item.photos}
+          index={photoIndex}
+          title={item.title}
+          onIndex={setPhotoIndex}
+          onClose={() => setPhotoIndex(null)}
+        />
+      )}
       {quoteResult && (
         <div className="complete-modal-backdrop" onMouseDown={e => e.stopPropagation()}>
           <div className="complete-modal quote-sent-modal" role="dialog" aria-labelledby="quote-sent-title" onMouseDown={e => e.stopPropagation()}>
