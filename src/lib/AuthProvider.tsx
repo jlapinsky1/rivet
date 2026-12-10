@@ -130,7 +130,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void applyBusiness(s?.user?.id ?? null);
     });
 
-    return () => subscription.unsubscribe();
+    function onVisible() {
+      if (document.visibilityState !== 'visible') return;
+      void supabase.auth.startAutoRefresh();
+      void supabase.auth.getSession();
+    }
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [applyBusiness]);
 
   useEffect(() => {

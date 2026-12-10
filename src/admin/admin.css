@@ -1546,6 +1546,23 @@ input[type=range].planner-range::-moz-range-thumb {
 }
 .login-text-btn:hover { color: var(--text-primary); }
 .login-text-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.login-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 2px 0 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.login-remember input {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  accent-color: var(--brand);
+  flex-shrink: 0;
+}
 .login-field {
   margin-bottom: 16px;
 }

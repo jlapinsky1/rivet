@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/AuthProvider';
 import type { OtpIntent, OtpVerificationType } from '../lib/AuthProvider';
+import { rememberMeEnabled, rememberedEmail, setRememberedEmail, setRememberMe } from '../lib/authStorage';
 
 type Step = 'details' | 'code' | 'finish';
 
@@ -33,7 +34,8 @@ export default function AuthScreen({
   const [businessName, setBusinessName] = useState('');
   const [vertical, setVertical] = useState<'handyman' | 'junk_removal'>('handyman');
   const [contactName, setContactName] = useState('');
-  const [email, setEmail] = useState(sessionEmail || '');
+  const [email, setEmail] = useState(sessionEmail || (mode === 'login' ? rememberedEmail() : ''));
+  const [remember, setRemember] = useState(rememberMeEnabled);
   const [code, setCode] = useState('');
   const [verificationType, setVerificationType] = useState<OtpVerificationType>('magiclink');
   const [existingAccount, setExistingAccount] = useState(false);
@@ -65,6 +67,8 @@ export default function AuthScreen({
     setError(null);
     setLoading(true);
 
+    setRememberMe(mode === 'login' ? remember : true);
+    if (mode === 'login') setRememberedEmail(remember ? email : null);
     const verified = await verifyEmailCode(email, code, verificationType);
     if (verified.error) {
       setError(verified.error);
@@ -198,6 +202,19 @@ export default function AuthScreen({
                 placeholder="you@example.com"
               />
             </div>
+            {mode === 'login' && (
+              <label className="login-remember">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e => {
+                    setRemember(e.target.checked);
+                    setRememberMe(e.target.checked);
+                  }}
+                />
+                <span>Remember me on this device</span>
+              </label>
+            )}
             {error && <div className="login-error" role="alert">{error}</div>}
             <button type="submit" disabled={loading} className="login-submit">
               {loading ? 'Sending code...' : 'Email me a code'}
