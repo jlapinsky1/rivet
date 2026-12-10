@@ -8,6 +8,59 @@ import { ESTIMATOR_VERSION } from '../../../src/estimator/types';
 import { PROMPT_VERSION, AI_MODEL } from '../../../src/estimator/extract';
 import { evaluateTriggers } from './enrichmentOrchestrator.js';
 import { ESTIMATE_STATE_ENABLED, ENRICHMENT_TIMEOUT_MS } from './estimateState.js';
+import { workflowLog } from './workflowLog.js';
+
+/**
+ * PostgREST names the missing column when a newer insert hits an older database.
+ * "Could not find the 'estimate_state' column of 'work_items' in the schema cache"
+ */
+export function missingWorkItemColumn(error) {
+  const message = `${error?.message || ''}`;
+  return message.match(/Could not find the '([^']+)' column/)?.[1]
+    || message.match(/column "([^"]+)" of relation "work_items" does not exist/)?.[1]
+    || null;
+}
+
+export function formatDbError(error) {
+  return [error?.message, error?.details, error?.hint, error?.code].filter(Boolean).join(' | ');
+}
+
+async function signedBookingPhotoUrls(supabase, bookingId) {
+  try {
+    const { data: photos, error } = await supabase
+      .from('booking_photos')
+      .select('storage_path')
+      .eq('booking_id', bookingId)
+      .order('sort_order');
+    if (error || !photos?.length) return [];
+    const urls = await Promise.all(photos.map(async (photo) => {
+      if (!photo.storage_path) return null;
+      const signed = await supabase.storage.from('booking-photos').createSignedUrl(photo.storage_path, 604800);
+      return signed?.data?.signedUrl || null;
+    }));
+    return urls.filter(Boolean);
+  } catch (err) {
+    console.error('booking photo urls failed:', err?.message || err);
+    return [];
+  }
+}
+
+async function insertWorkItem(supabase, row) {
+  let payload = { ...row };
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const { data, error } = await supabase.from('work_items').insert(payload).select('id').single();
+    if (!error) return data;
+    const column = missingWorkItemColumn(error);
+    if (!column || !Object.prototype.hasOwnProperty.call(payload, column)) {
+      throw new Error(`work_items insert failed: ${formatDbError(error)}`);
+    }
+    console.error(`work_items insert skipped missing column ${column}`);
+    const next = { ...payload };
+    delete next[column];
+    payload = next;
+  }
+  throw new Error('work_items insert failed');
+}
 
 /**
  * Process a booking into a work item. Callable directly from any function.
@@ -134,62 +187,59 @@ export async function processBooking(bookingId, businessId) {
   if (runErr) console.error('estimation_runs insert failed:', runErr);
 
   const location = [booking.city, booking.state].filter(Boolean).join(', ') || booking.full_address || '';
-  const { data: workItem, error: workErr } = await supabase.from('work_items').insert({
-    business_id: businessId,
-    title,
-    source: 'customer_request',
-    customer_type: 'individual',
-    customer_name: booking.customer_name,
-    location,
-    travel: `${miles} mi`,
-    profit: Math.round(economicJob.contributionProfit.expected),
-    hours: `${economicJob.laborHours.low.toFixed(0)}–${economicJob.laborHours.high.toFixed(0)} hrs`,
-    hours_num: economicJob.laborHours.expected,
-    rate: `$${Math.round(economicJob.contributionPerLaborHour.expected)}/hr`,
-    rate_num: Math.round(economicJob.contributionPerLaborHour.expected),
-    recommendation: decision.recommendation,
-    confidence: Math.round(economicJob.confidence * 100),
-    description,
-    price: displayPrice,
-    costs: Math.round(economicJob.totalDirectCost.expected),
-    cost_breakdown: [
-      { label: 'Materials', value: `$${Math.round(economicJob.materialCost.expected)}` },
-      { label: 'Travel', value: `$${Math.round(economicJob.travelCost)}` },
-    ],
-    reasons: decision.reasons,
-    photos: await (async () => {
-      const { data: bPhotos } = await supabase
-        .from('booking_photos')
-        .select('storage_path')
-        .eq('booking_id', bookingId)
-        .order('sort_order');
-      if (!bPhotos?.length) return [];
-      const urls = await Promise.all(
-        bPhotos.map(p =>
-          supabase.storage.from('booking-photos').createSignedUrl(p.storage_path, 604800)
-            .then(({ data }) => data?.signedUrl || null)
-        )
-      );
-      return urls.filter(Boolean);
-    })(),
-    op_status: 'needs_review',
-    billing_status: 'not_invoiced',
-    preferred_date: booking.preferred_date,
-    phone: booking.customer_phone,
-    email: booking.customer_email,
-    address: booking.full_address,
-    service_type: 'Handyman',
-    estimation_run_id: runId,
-    source_booking_id: bookingId,
-    extraction_result: extraction,
-    ...(initialEstimateState ? {
-      estimate_state:        initialEstimateState,
-      estimate_version:      1,
-      enrichment_timeout_at: enrichmentTimeoutAt,
-    } : {}),
-  }).select('id').single();
-
-  if (workErr) throw new Error(`work_items insert failed: ${workErr.message}`);
+  const photos = await signedBookingPhotoUrls(supabase, bookingId);
+  let workItem;
+  try {
+    workItem = await insertWorkItem(supabase, {
+      business_id: businessId,
+      title,
+      source: 'customer_request',
+      customer_type: 'individual',
+      customer_name: booking.customer_name,
+      location,
+      travel: `${miles} mi`,
+      profit: Math.round(economicJob.contributionProfit.expected),
+      hours: `${economicJob.laborHours.low.toFixed(0)}–${economicJob.laborHours.high.toFixed(0)} hrs`,
+      hours_num: economicJob.laborHours.expected,
+      rate: `$${Math.round(economicJob.contributionPerLaborHour.expected)}/hr`,
+      rate_num: Math.round(economicJob.contributionPerLaborHour.expected),
+      recommendation: decision.recommendation,
+      confidence: Math.round(economicJob.confidence * 100),
+      description,
+      price: displayPrice,
+      costs: Math.round(economicJob.totalDirectCost.expected),
+      cost_breakdown: [
+        { label: 'Materials', value: `$${Math.round(economicJob.materialCost.expected)}` },
+        { label: 'Travel', value: `$${Math.round(economicJob.travelCost)}` },
+      ],
+      reasons: decision.reasons,
+      photos,
+      op_status: 'needs_review',
+      billing_status: 'not_invoiced',
+      preferred_date: booking.preferred_date,
+      phone: booking.customer_phone,
+      email: booking.customer_email,
+      address: booking.full_address,
+      service_type: 'Handyman',
+      estimation_run_id: runId,
+      source_booking_id: bookingId,
+      extraction_result: extraction,
+      ...(initialEstimateState ? {
+        estimate_state: initialEstimateState,
+        estimate_version: 1,
+        enrichment_timeout_at: enrichmentTimeoutAt,
+      } : {}),
+    });
+  } catch (err) {
+    workflowLog({
+      workflow: 'intake',
+      step: 'work_item_created',
+      outcome: 'failed',
+      businessId,
+      error: err,
+    });
+    throw err;
+  }
 
   if (!runErr && workItem?.id) {
     await supabase.from('estimation_runs').update({ work_id: workItem.id }).eq('id', runId);
