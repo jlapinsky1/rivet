@@ -4,11 +4,14 @@ import { navItems } from './types';
 import { WorkDetailDrawer } from './WorkDetailDrawer';
 import { WorkItemsProvider, useWorkItemsContext } from './WorkItemsContext';
 import { HomeScreen, WorkScreen, ScheduleScreen, CustomersScreen, ReportsScreen, SettingsScreen } from './screens';
-import { ChevronDown, ChevronRight, CircleHelp, LogOut, Menu, Plus, Settings, Sparkles, TrendingUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, LifeBuoy, LogOut, Menu, Plus, Settings, Sparkles, TrendingUp } from 'lucide-react';
 import { AskRivetPanel } from './AskRivetPanel';
 import { useAskRivet } from './useAskRivet';
+import { useAuth } from '../lib/AuthProvider';
+import { SupportAccounts } from './SupportAccounts';
+import { useSupportAccess } from './useSupportAccess';
 
-function Sidebar({ active, setActive, mobileOpen, closeMobile, businessName, businessInitials, onSignOut }: {
+function Sidebar({ active, setActive, mobileOpen, closeMobile, businessName, businessInitials, onSignOut, showAccounts }: {
   active: string;
   setActive: (label: string) => void;
   mobileOpen: boolean;
@@ -16,6 +19,7 @@ function Sidebar({ active, setActive, mobileOpen, closeMobile, businessName, bus
   businessName: string;
   businessInitials: string;
   onSignOut: () => void;
+  showAccounts: boolean;
 }) {
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
@@ -23,14 +27,24 @@ function Sidebar({ active, setActive, mobileOpen, closeMobile, businessName, bus
         <div className="brand-mark"><TrendingUp size={18} /></div>
         <span>Rivet</span>
       </div>
-      <div className="business-switcher">
-        <div className="business-avatar">{businessInitials}</div>
-        <div className="business-info">
-          <strong>{businessName}</strong>
-          <small>Owner account</small>
+      {showAccounts ? (
+        <button type="button" className="business-switcher" onClick={() => { setActive('Client accounts'); closeMobile(); }}>
+          <div className="business-avatar">{businessInitials}</div>
+          <div className="business-info">
+            <strong>{businessName}</strong>
+            <small>Pick a client account</small>
+          </div>
+          <ChevronDown size={16} className="switcher-chevron" />
+        </button>
+      ) : (
+        <div className="business-switcher">
+          <div className="business-avatar">{businessInitials}</div>
+          <div className="business-info">
+            <strong>{businessName}</strong>
+            <small>Owner account</small>
+          </div>
         </div>
-        <ChevronDown size={16} className="switcher-chevron" />
-      </div>
+      )}
       <nav>
         {navItems.map(({ label, icon: Icon, count }) => (
           <button key={label} className={active === label ? 'active' : ''} onClick={() => { setActive(label); closeMobile(); }}>
@@ -45,17 +59,16 @@ function Sidebar({ active, setActive, mobileOpen, closeMobile, businessName, bus
           <Settings size={19} />
           <span>Settings</span>
         </button>
+        {showAccounts && (
+          <button onClick={() => { setActive('Client accounts'); closeMobile(); }} className={active === 'Client accounts' ? 'active' : ''}>
+            <LifeBuoy size={19} />
+            <span>Client accounts</span>
+          </button>
+        )}
         <button onClick={onSignOut} className="sign-out-btn">
           <LogOut size={19} />
           <span>Sign Out</span>
         </button>
-        <div className="support-card">
-          <CircleHelp size={18} />
-          <div>
-            <strong>Need a hand?</strong>
-            <small>Visit the help center</small>
-          </div>
-        </div>
       </div>
     </aside>
   );
@@ -102,6 +115,8 @@ export default function RivetDashboard({ businessName, businessInitials, display
   const [pendingSettingsSection, setPendingSettingsSection] = useState<string | undefined>();
 
   const askRivet = useAskRivet();
+  const { user, business } = useAuth();
+  const support = useSupportAccess(user?.id ?? null);
 
   // When the agent emits a navigate event, flip to the target screen and
   // optionally deep-link into a specific settings section.
@@ -117,6 +132,14 @@ export default function RivetDashboard({ businessName, businessInitials, display
 
   const openItem = (item: WorkItem) => setSelectedItem(item);
   const closeItem = () => setSelectedItem(null);
+
+  const showAccounts = support.status === 'ready';
+
+  useEffect(() => {
+    if (active === 'Client accounts' && !showAccounts) {
+      setActive(window.matchMedia('(max-width: 700px)').matches ? 'Rivet' : 'Home');
+    }
+  }, [active, showAccounts]);
 
   const greeting = displayName || businessName.split(' ')[0] || 'there';
   const topbarTitle = active === 'Home' ? `Good morning, ${greeting}` : active;
@@ -136,6 +159,7 @@ export default function RivetDashboard({ businessName, businessInitials, display
           businessName={businessName}
           businessInitials={businessInitials}
           onSignOut={onSignOut}
+          showAccounts={showAccounts}
         />
         {mobileOpen && <div className="mobile-overlay" onClick={() => setMobileOpen(false)} />}
         <main className="main-content">
@@ -153,11 +177,20 @@ export default function RivetDashboard({ businessName, businessInitials, display
                 </div>
               </header>
               <div className="main-scroll">
-                {active === 'Home' && <HomeScreen onOpenItem={openItem} />}
+                {(active === 'Home' || (active === 'Client accounts' && !showAccounts)) && <HomeScreen onOpenItem={openItem} />}
                 {active === 'Work' && <WorkScreen onOpenItem={openItem} />}
                 {active === 'Schedule' && <ScheduleScreen onOpenItem={openItem} />}
                 {active === 'Customers' && <CustomersScreen />}
                 {active === 'Reports' && <ReportsScreen />}
+                {active === 'Client accounts' && showAccounts && (
+                  <SupportAccounts
+                    accounts={support.accounts}
+                    currentBusinessId={business?.businessId ?? null}
+                    openingId={support.openingId}
+                    error={support.actionError}
+                    onOpen={support.openAccount}
+                  />
+                )}
                 {active === 'Settings' && (
                   <SettingsScreen
                     initialSection={pendingSettingsSection}
