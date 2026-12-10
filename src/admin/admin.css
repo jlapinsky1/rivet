@@ -1580,6 +1580,18 @@ input[type=range].planner-range::-moz-range-thumb {
   height: 200px;
   background: var(--border-light);
 }
+.quote-considerations .consider-note {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.quote-considerations .reason-list li {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
 /* Review state: contact prompt styles */
 .review-contact-prompt .review-contact-note {
   margin: 0 0 16px;

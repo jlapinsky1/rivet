@@ -16,6 +16,17 @@ const context = defaultDecisionContext();
 // ─── Assembly Path E2E ───
 
 describe('Assembly path E2E', () => {
+  it('a described patch with a stated size is quoted, not held', () => {
+    const extraction = extractJobFactsStub({
+      description: 'I need to patch this hole in the drywall in the garage. The hole is sitting between 2 studs and the hole is about 1ft wide by 2ft tall',
+    });
+    const estimate = estimateHandymanJob(extraction);
+    const job = applyCalibration(estimate, config, null, 10, context);
+    const decision = deriveRecommendation(job, config, context, estimate.reliabilityTier, estimate.missingInputs);
+    expect(['take', 'take_at_price']).toContain(decision.recommendation);
+    expect(decision.lookFirst).toBeUndefined();
+  });
+
   it('small drywall patch → assembly path with correct range', () => {
     const extraction = extractJobFactsStub({
       description: 'Small hole in drywall, about fist-sized, needs patching.',

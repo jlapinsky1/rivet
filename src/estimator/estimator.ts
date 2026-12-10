@@ -143,11 +143,10 @@ function computeReliabilityTier(
     return 'low';
   }
 
-  // Component path: inherently wider uncertainty than a matched assembly.
-  // Cap at 'medium' until empirical coverage data justifies 'high'.
+  // Component path: identified work is still a quote. Wide uncertainty is 'low'.
+  // 'unknown' is only for blocker flags, when the scope itself was not identified.
   if (confidence >= 0.80 && !hasDegrading) return 'medium';
-  if (confidence >= 0.60) return 'low';
-  return 'unknown';
+  return 'low';
 }
 
 // ─── Project Overhead ───
@@ -252,6 +251,7 @@ function estimateViaComponents(extraction: ExtractionResult): EstimatorOutput {
   });
 
   let recognizedTasks = 0;
+  let pricedTasks = 0;
   let totalTasks = extraction.tasks.length;
 
   for (const task of extraction.tasks) {
@@ -277,6 +277,7 @@ function estimateViaComponents(extraction: ExtractionResult): EstimatorOutput {
     if (task.component === 'site_setup' || task.component === 'cleanup') {
       continue;
     }
+    pricedTasks++;
 
     // Compute hours: max(minimumHours, baseHours + hoursPerUnit * qty)
     const expectedHours = Math.max(comp.labor.minimumHours, comp.labor.baseHours + comp.labor.hoursPerUnit * qty);
@@ -318,7 +319,7 @@ function estimateViaComponents(extraction: ExtractionResult): EstimatorOutput {
   }
 
   // Component coverage check
-  if (totalTasks === 0) {
+  if (totalTasks === 0 || pricedTasks === 0) {
     riskFlags.push('no_tasks_extracted');
     confidence = Math.min(confidence, 0.20);
     // Fallback wide range

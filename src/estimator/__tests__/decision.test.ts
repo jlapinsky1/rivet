@@ -105,7 +105,7 @@ describe('deriveRecommendation - static thresholds', () => {
 // ─── Review Cases ───
 
 describe('deriveRecommendation - review triggers', () => {
-  it('low confidence → Review regardless of economics', () => {
+  it('a known job with a stale unknown tier still quotes', () => {
     const job = makeJob({
       contributionPerLaborHour: range(200),
       contributionMargin: range(0.60),
@@ -113,8 +113,24 @@ describe('deriveRecommendation - review triggers', () => {
       confidence: 0.50,
       riskFlags: [],
     });
-    const { recommendation } = deriveRecommendation(job, config, emptyContext);
-    expect(recommendation).toBe('review');
+    const { recommendation, lookFirst } = deriveRecommendation(job, config, emptyContext, 'unknown', ['behind_wall_condition']);
+    expect(recommendation).toBe('take');
+    expect(lookFirst).toBeUndefined();
+  });
+
+  it('low confidence on a known job still quotes', () => {
+    const job = makeJob({
+      contributionPerLaborHour: range(200),
+      contributionMargin: range(0.60),
+      contributionProfit: range(500),
+      confidence: 0.50,
+      riskFlags: [],
+    });
+    const { recommendation, lookFirst, considerations } = deriveRecommendation(job, config, emptyContext, undefined, ['behind_wall_condition']);
+    expect(recommendation).toBe('take');
+    expect(lookFirst).toBeUndefined();
+    expect(considerations.length).toBeGreaterThan(0);
+    expect(considerations.some(line => line.toLowerCase().includes('behind'))).toBe(true);
   });
 
   it('expected good but conservative low case bad → Send, not Look first', () => {

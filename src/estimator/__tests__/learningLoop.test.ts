@@ -89,9 +89,7 @@ describe('I5 — reliabilityTier gate', () => {
   });
 
   it('low tier allows a quote but adds caution reason', () => {
-    // overallConfidence 0.72: above confidenceThreshold (0.70) so the existing
-    // confidence gate does not trigger review independently. Component path with
-    // 0.60 <= 0.72 < 0.80 → 'low' tier.
+    // Component path under 0.80 with real tasks is a wide quote, not a hold.
     const extraction = emptyExtraction({
       tasks: [{ component: 'patch_surface', quantity: 3, complexity: 'standard', confidence: 0.72, source: 'observed' }],
       overallConfidence: 0.72,

@@ -106,6 +106,8 @@ export type WorkItem = {
   suggestedPrice?: number;
   walkAwayPrice?: number;
   lookFirst?: string;
+  /** Extra facts on a quoted job. They do not hold the number. */
+  considerations?: string[];
   confidence: number;
   description: string;
   price: number;

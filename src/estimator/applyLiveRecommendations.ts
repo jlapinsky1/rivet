@@ -17,6 +17,7 @@ export type LiveRecItem = {
   suggestedPrice?: number;
   walkAwayPrice?: number;
   lookFirst?: string;
+  considerations?: string[];
   countsTowardCurrentWeek?: boolean;
   createdAt?: string;
   completedAt?: string;
@@ -48,7 +49,13 @@ export function applyLiveRecommendations<T extends LiveRecItem>(
     if (!run?.economicJob) return item;
 
     const liveJob: EconomicJob = refreshEconomicJobForContext(run.economicJob, config, ctx);
-    const decision = deriveRecommendation(liveJob, config, ctx);
+    const decision = deriveRecommendation(
+      liveJob,
+      config,
+      ctx,
+      run.baselineEstimate?.reliabilityTier,
+      run.baselineEstimate?.missingInputs ?? [],
+    );
     const displayPrice = decision.suggestedPrice ?? item.price;
 
     return {
@@ -59,6 +66,7 @@ export function applyLiveRecommendations<T extends LiveRecItem>(
       suggestedPrice: decision.suggestedPrice,
       walkAwayPrice: decision.walkAwayPrice,
       lookFirst: decision.lookFirst,
+      considerations: decision.considerations,
       price: decision.recommendation === 'take_at_price' ? displayPrice : item.price,
     };
   });

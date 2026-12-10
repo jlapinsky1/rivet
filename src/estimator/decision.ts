@@ -17,6 +17,17 @@ export type DecisionResult = {
   walkAwayPrice?: number;
   /** Only set on Review. One concrete thing to check before sending a number. */
   lookFirst?: string;
+  /** Known job, already quoted. Extra facts that do not hold the number. */
+  considerations: string[];
+};
+
+/** Unknowns that can change the work, but not whether a known job gets a price. */
+const CONSIDERATION_COPY: Record<string, string> = {
+  behind_wall_condition: 'What is behind the surface is not confirmed.',
+  below_grade_condition: 'What is below grade is not confirmed.',
+  frame_condition: 'The frame condition is not confirmed.',
+  finish_matching: 'The finish match is not confirmed.',
+  texture_type: 'The surface texture is not confirmed.',
 };
 
 /** Max of min-job / margin / profit / labor-rate floors. Ignores this week's pace. */
@@ -31,7 +42,7 @@ export function walkAwayFromFloors(job: EconomicJob): number {
 }
 
 
-function lookFirstFor(job: EconomicJob, lowConfidence: boolean): string | null {
+function lookFirstFor(job: EconomicJob): string | null {
   if (job.riskFlags.includes('hidden_water_damage')) return 'how far the water damage goes';
   if (job.riskFlags.includes('unknown_substrate')) return "what's behind the wall once you open it";
   if (job.riskFlags.some(flag => flag.startsWith('structural_'))) {
@@ -46,8 +57,23 @@ function lookFirstFor(job: EconomicJob, lowConfidence: boolean): string | null {
   if (job.riskFlags.includes('unsupported_task_component')) {
     return "the specific work needed";
   }
-  if (lowConfidence) return "the full scope - more detail or a site visit is needed";
   return null;
+}
+
+function considerationsFor(
+  job: EconomicJob,
+  config: BusinessEconomicsConfig,
+  missingInputs: string[],
+): string[] {
+  const lines: string[] = [];
+  if (job.confidence < config.confidenceThreshold) {
+    lines.push('The price can move once you are on site. Confidence is under the usual bar.');
+  }
+  for (const input of missingInputs) {
+    const line = CONSIDERATION_COPY[input];
+    if (line && !lines.includes(line)) lines.push(line);
+  }
+  return lines;
 }
 
 function pushRiskReasons(job: EconomicJob, reasons: ReasonItem[]): void {
@@ -80,6 +106,7 @@ export function deriveRecommendation(
   config: BusinessEconomicsConfig,
   context: DecisionContext,
   reliabilityTier?: ReliabilityTier,
+  missingInputs: string[] = [],
 ): DecisionResult {
   const reasons: ReasonItem[] = [];
   let forceReview = false;
@@ -88,10 +115,13 @@ export function deriveRecommendation(
   const sendPrice = Math.round(job.minimumAcceptablePrice);
 
   // ── I5: Reliability safety gate ──────────────────────────────────────────────
-  // 'unknown' means job scope is unresolvable from the description alone.
-  // Sending a price without seeing the job is a liability. Force review.
-  // 'low' means the range is wide — allow a quote but surface the uncertainty.
-  if (reliabilityTier === 'unknown') {
+  // 'unknown' holds a price only when the scope itself was not identified.
+  // A stored 'unknown' from low confidence, with the work already named, still quotes.
+  // 'low' means the range is wide — quote it and say so.
+  const scopeUnresolved = job.riskFlags.some(flag =>
+    flag === 'no_tasks_extracted' || flag === 'unknown_job_family' || flag === 'poor_component_coverage',
+  );
+  if (reliabilityTier === 'unknown' && scopeUnresolved) {
     forceReview = true;
     reasons.unshift({ icon: 'caution', text: 'Reliability unknown — verify full scope before sending a price' });
   } else if (reliabilityTier === 'low') {
@@ -143,11 +173,11 @@ export function deriveRecommendation(
 
   const lowConfidence = job.confidence < config.confidenceThreshold;
   if (lowConfidence) {
-    reasons.push({ icon: 'caution', text: `Estimate confidence ${Math.round(job.confidence * 100)}% is below ${Math.round(config.confidenceThreshold * 100)}% threshold - needs review` });
+    reasons.push({ icon: 'caution', text: `Estimate confidence ${Math.round(job.confidence * 100)}% is below ${Math.round(config.confidenceThreshold * 100)}%` });
   }
 
   pushRiskReasons(job, reasons);
-  const lookFirst = lookFirstFor(job, lowConfidence);
+  const lookFirst = lookFirstFor(job);
   if (lookFirst) {
     forceReview = true;
     reasons.unshift({ icon: 'caution', text: `Look first: ${lookFirst}` });
@@ -200,6 +230,7 @@ export function deriveRecommendation(
   const ask = recommendation === 'take_at_price'
     ? sendPrice
     : Math.round(job.evaluatedPrice);
+  const quoted = recommendation === 'take' || recommendation === 'take_at_price';
 
   return {
     recommendation,
@@ -208,5 +239,6 @@ export function deriveRecommendation(
     askPrice: recommendation === 'pass' ? undefined : ask,
     walkAwayPrice: walkAway,
     lookFirst: recommendation === 'review' ? lookFirst ?? undefined : undefined,
+    considerations: quoted ? considerationsFor(job, config, missingInputs) : [],
   };
 }

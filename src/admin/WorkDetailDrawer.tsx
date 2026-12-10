@@ -796,6 +796,18 @@ export function WorkDetailDrawer({ item, onClose, onActionComplete }: DrawerProp
             </div>
           )}
 
+          {canTakeDecisionActions && (effectiveRec === 'take' || effectiveRec === 'take_at_price') && (item.considerations?.length ?? 0) > 0 && (
+            <div className="detail-section quote-considerations">
+              <div className="section-heading"><h3>A few other things to consider</h3></div>
+              <p className="consider-note">These do not change the quote.</p>
+              <ul className="reason-list">
+                {item.considerations!.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Research Assist panel — shown whenever a brief exists */}
           {item.researchBrief && <ResearchAssistPanel brief={item.researchBrief} />}
 
