@@ -4,7 +4,7 @@ import {
 } from './_shared/supabase.js';
 import { workflowLog } from './_shared/workflowLog.js';
 import { evaluateZip, loadServiceAreaConfig } from './_shared/serviceArea.js';
-import { NEW_QUOTE_REQUEST_EVENT, trackContractorEvent } from './_shared/pushEngage.js';
+import { sendJobAlert } from './_shared/pushEngage.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -335,14 +335,10 @@ export default async function handler(req) {
         }
         if (businessId) {
           try {
-            const push = await trackContractorEvent({
+            const push = await sendJobAlert({
               profileId: businessId,
-              eventName: NEW_QUOTE_REQUEST_EVENT,
-              data: {
-                customer_name: customerName,
-                city,
-                booking_id: booking.id,
-              },
+              customerName,
+              city,
             });
             workflowLog({
               workflow: 'request',
@@ -351,10 +347,10 @@ export default async function handler(req) {
               businessId,
               error: push.ok ? null : (push.error || (push.skipped === 'missing_api_key'
                 ? 'PUSHENGAGE_API_KEY is not set.'
-                : 'The new-request event was not accepted.')),
+                : 'The new-request alert was not accepted.')),
             });
           } catch (err) {
-            console.error('New-request event failed (non-fatal):', err.message);
+            console.error('New-request alert failed (non-fatal):', err.message);
             workflowLog({
               workflow: 'request', step: 'contractor_push', outcome: 'failed',
               businessId, error: err,
