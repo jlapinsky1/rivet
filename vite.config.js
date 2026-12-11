@@ -6,9 +6,14 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
-      // Don't inject manifest into every HTML page - only /dispatch needs PWA
-      // but vite-plugin-pwa injects globally; that's fine, non-dispatch pages ignore it
+      strategies: 'injectManifest',
+      srcDir: 'public',
+      filename: 'sw.js',
+      injectRegister: null,
+      injectManifest: {
+        injectionPoint: undefined,
+        rollupFormat: 'iife',
+      },
       manifest: {
         name: 'Rivet',
         short_name: 'Rivet',
@@ -32,26 +37,6 @@ export default defineConfig({
             purpose: 'any',
           },
         ],
-      },
-      workbox: {
-        // Precache all build assets (app shell)
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
-        // Push delivery only. Do not import a script that reloads or
-        // navigates open windows; that blanks the home-screen app on launch.
-        importScripts: [
-          'https://clientcdn.pushengage.com/sdks/service-worker.js',
-        ],
-        // Don't let the service worker intercept auth-sensitive or API routes
-        navigateFallbackDenylist: [/^\/login/, /^\/api\//, /^\/quote/],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url, request }) => request.mode === 'navigate' && url.pathname.startsWith('/quote'),
-            handler: 'NetworkOnly',
-          },
-        ],
-        // No runtimeCaching for API calls - SW strips auth headers on re-fetch
-        // Never cache Supabase auth requests
-        navigateFallback: null,
       },
     }),
   ],
