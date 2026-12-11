@@ -36,11 +36,10 @@ export default defineConfig({
       workbox: {
         // Precache all build assets (app shell)
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
-        // Reload open home-screen windows when a new worker activates.
-        // The file lives in public/ and is fetched when the worker installs.
+        // Push delivery only. Do not import a script that reloads or
+        // navigates open windows; that blanks the home-screen app on launch.
         importScripts: [
           'https://clientcdn.pushengage.com/sdks/service-worker.js',
-          'sw-reload.js',
         ],
         // Don't let the service worker intercept auth-sensitive or API routes
         navigateFallbackDenylist: [/^\/login/, /^\/api\//, /^\/quote/],
